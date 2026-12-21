@@ -1,123 +1,93 @@
 <!doctype html>
-<html lang="en">
+<html lang="my">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Moki</title>
+<title>Moki — Connect with everyone</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
 <style>
-*{box-sizing:border-box}body{background:#10101c;color:white;font:16px system-ui;margin:0}
-main{max-width:440px;margin:auto;padding:28px 20px}h1{font-size:48px;color:#a78bfa;text-align:center}
-input,button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:12px;font:inherit}
-input{background:#242438;color:white}button{background:#7c3aed;color:white;cursor:pointer}
-button:disabled{opacity:.6}section,.login-card{background:#242438;padding:18px;border-radius:18px;margin:16px 0}
-#message{overflow-wrap:anywhere;min-height:24px}small{color:#c4c4d4}
-h2{margin-top:0;font-size:21px}.sub{color:#c4c4d4;font-size:13px}
+:root{color-scheme:dark;--bg:#10101c;--panel:#202036;--panel2:#292943;--accent:#8b5cf6;--muted:#b8b8ca;--line:#393952}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,sans-serif}button,input,textarea{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.5}input,textarea{width:100%;background:#171729;color:white;border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0}textarea{resize:vertical;min-height:76px}small,.muted{color:var(--muted)}header{position:sticky;top:0;z-index:5;background:#171729ed;border-bottom:1px solid var(--line);padding:12px max(16px,calc((100% - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:25px;color:#c4b5fd}.wrap{max-width:900px;margin:auto;padding:18px 14px 90px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.auth{max-width:430px;margin:35px auto}.tabs{display:flex;gap:7px;overflow:auto;padding:8px 0}.tabs button{white-space:nowrap;background:var(--panel2)}.tabs button.active{background:var(--accent)}.row{display:flex;align-items:center;gap:10px}.row>*{min-width:0}.grow{flex:1}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#45415d;display:grid;place-items:center;font-weight:bold}.post-media{max-width:100%;max-height:460px;border-radius:12px;margin-top:10px}.post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.post-actions button,.secondary{background:var(--panel2)}.post-actions .liked{background:#6d28d9}.hidden{display:none!important}.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.person:last-child{border:0}.badge{background:#dc2626;border-radius:99px;padding:2px 7px;font-size:12px}.comment{padding:8px 0;border-top:1px solid var(--line)}.chatbox{height:48vh;overflow:auto;background:#171729;border-radius:12px;padding:12px}.bubble{max-width:80%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#34344e}.mine{margin-left:auto;background:#6338b8}.notice{padding:10px;border-bottom:1px solid var(--line)}.error{color:#fca5a5}.success{color:#86efac}a{color:#c4b5fd}@media(min-width:700px){.feedgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.feedgrid aside{position:sticky;top:78px;align-self:start}}
 </style>
 </head>
 <body>
-<main>
-<h1>Moki</h1>
-<div id="auth">
-<div class="login-card">
-<h2>Google Login</h2>
-<button type="button" id="googleLogin" style="background:#fff;color:#222">Continue with Google</button>
-</div>
-<div class="login-card">
-<h2>Email Login / Register</h2>
-<form id="emailAuth">
-<label>Email<input id="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
-<label>Password<input id="password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters"></label>
-<button type="submit" id="emailLogin">Login with Email</button>
-<button type="button" id="emailRegister">Create Email Account</button>
-</form>
-</div>
-</div>
-<section id="home" hidden>
-<h2>My profile</h2><p id="username"></p><p>Coins: <span id="coins">—</span></p>
-<button id="logout">Logout</button>
+<header><strong>Moki</strong><span id="topUser" class="muted"></span><button id="logout" class="hidden">Logout</button></header>
+<div class="wrap">
+<section id="auth" class="auth card">
+<h2>Welcome to Moki</h2><p class="muted">မိတ်ဆွေများနှင့် ချိတ်ဆက်မျှဝေပါ။</p>
+<button id="google" style="width:100%;background:#fff;color:#222">Continue with Google</button>
+<hr style="border-color:var(--line);margin:18px 0">
+<form id="loginForm"><label>Email</label><input id="email" type="email" required autocomplete="email" placeholder="Email address"><label>Password</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="Password (6 characters minimum)"><div class="row"><button class="grow" type="submit">Login</button><button class="grow secondary" type="button" id="register">Create account</button></div></form>
+<p id="authMsg" class="muted" role="status"></p>
 </section>
-<p id="message" role="status" aria-live="polite"></p>
-</main>
+<div id="app" class="hidden">
+<nav class="tabs" aria-label="Main navigation">
+<button data-tab="feed" class="active">Home</button><button data-tab="friends">Friends <span id="friendBadge"></span></button><button data-tab="chat">Messages</button><button data-tab="alerts">Notifications <span id="alertBadge"></span></button><button data-tab="profile">My Profile</button>
+</nav>
+<section id="feed" class="tab">
+<div class="feedgrid"><div>
+<div class="card"><h3>Create a post</h3><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="image/*,video/mp4,video/webm"><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
+<div id="posts"><div class="card muted">Loading posts…</div></div>
+</div><aside><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div></aside></div>
+</section>
+<section id="friends" class="tab hidden"><div class="card"><h3>Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
+<section id="chat" class="tab hidden"><div class="card"><h3>Messages</h3><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div id="chatMessages" class="chatbox"></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ…" required><button>Send</button></form></div></div></section>
+<section id="alerts" class="tab hidden"><div class="card"><h3>Notifications</h3><div id="notifications"></div></div></section>
+<section id="profile" class="tab hidden"><div class="card"><h3>My Profile</h3><div class="row"><img id="myAvatar" class="avatar" alt="Profile photo"><div><b id="myName"></b><div id="myEmail" class="muted"></div></div></div><label>Display name</label><input id="displayName" maxlength="60"><label>Username</label><input id="username" maxlength="24"><label>Bio</label><textarea id="bio" maxlength="300"></textarea><label>Profile photo</label><input id="avatarFile" type="file" accept="image/*"><button id="saveProfile">Save Profile</button><p>Coins: <b id="coins">0</b></p><p id="profileMsg" class="muted"></p></div></section>
+</div></div>
 <script>
-const el=id=>document.getElementById(id);
-const msg=t=>{el('message').textContent=t||'';};
-const db=supabase.createClient(
-  'https://mhwhsncmzywoseanngsi.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY'
-);
-const appRedirect=window.location.origin+window.location.pathname;
-
-async function showProfile(user){
-  const loggedIn=!!user;
-  el('auth').hidden=loggedIn;
-  el('home').hidden=!loggedIn;
-  if(!loggedIn){el('username').textContent='';el('coins').textContent='—';return;}
-  el('username').textContent=user.user_metadata?.full_name||user.user_metadata?.name||user.email||'Signed in';
-  try{
-    const {data,error}=await db.from('profiles').select('username,coins').eq('id',user.id).maybeSingle();
-    if(error) throw error;
-    if(data){
-      el('username').textContent=data.username||el('username').textContent;
-      el('coins').textContent=data.coins??0;
-    }else{
-      el('coins').textContent='—';
-    }
-  }catch(e){
-    console.warn('Profile lookup:',e.message);
-    el('coins').textContent='—';
-  }
+const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY');
+let user=null,profile=null,activeChat=null;
+const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials=s=>esc((s||'M').trim().slice(0,1).toUpperCase());
+function avatar(url,name){return url?'<img class="avatar" src="'+esc(url)+'" alt="">':'<div class="avatar">'+initials(name)+'</div>'}
+function time(s){return new Date(s).toLocaleString()}
+async function ensureProfile(u){
+ const {data,error}=await client.from('profiles').select('*').eq('id',u.id).maybeSingle();if(error)throw error;
+ if(data){profile=data;return}
+ const base=(u.user_metadata?.user_name||u.email?.split('@')[0]||'moki_user').toLowerCase().replace(/[^a-z0-9_]/g,'_').slice(0,18)||'moki_user';
+ const row={id:u.id,username:base+'_'+u.id.slice(0,4),display_name:u.user_metadata?.full_name||u.user_metadata?.name||base,avatar_url:u.user_metadata?.avatar_url||null,coins:0};
+ const ins=await client.from('profiles').insert(row).select().single();if(ins.error)throw ins.error;profile=ins.data;
 }
-
-el('googleLogin').addEventListener('click',async()=>{
-  const button=el('googleLogin');
-  button.disabled=true;msg('Connecting to Google…');
-  try{
-    const {error}=await db.auth.signInWithOAuth({
-      provider:'google',
-      options:{redirectTo:appRedirect,queryParams:{prompt:'select_account'}}
-    });
-    if(error) throw error;
-  }catch(e){msg(e.message||'Google sign-in failed.');button.disabled=false;}
-});
-
-el('emailAuth').addEventListener('submit',async event=>{
-  event.preventDefault();
-  const button=el('emailLogin');button.disabled=true;msg('Signing in…');
-  try{
-    const {data,error}=await db.auth.signInWithPassword({
-      email:el('email').value.trim(),password:el('password').value
-    });
-    if(error) throw error;
-    await showProfile(data.user);
-    msg('Signed in successfully.');
-  }catch(e){msg(e.message||'Email sign-in failed.');}
-  finally{button.disabled=false;}
-});
-
-el('emailRegister').addEventListener('click',async()=>{
-  const button=el('emailRegister');button.disabled=true;msg('Creating account…');
-  try{
-    const email=el('email').value.trim(),password=el('password').value;
-    if(!email||password.length<6) throw new Error('Enter a valid email and a password with at least 6 characters.');
-    const username=(email.split('@')[0]||'moki_user').replace(/[^a-zA-Z0-9_]/g,'_').slice(0,24)+'_'+Math.random().toString(36).slice(2,6);
-    const {data,error}=await db.auth.signUp({email,password,options:{data:{username,display_name:username}}});
-    if(error) throw error;
-    msg(data.session?'Account created.':'Account created. Check your email to confirm, then sign in.');
-    if(data.user&&data.session) await showProfile(data.user);
-  }catch(e){msg(e.message||'Account creation failed.');}
-  finally{button.disabled=false;}
-});
-
-el('logout').addEventListener('click',async()=>{
-  const {error}=await db.auth.signOut();
-  if(error){msg(error.message);return;}
-  msg('Signed out.');
-});
-db.auth.onAuthStateChange((_event,session)=>{showProfile(session?.user||null).catch(e=>msg(e.message));});
-db.auth.getSession().then(({data,error})=>{
-  if(error) throw error;
-  return showProfile(data.session?.user||null);
-}).catch(e=>msg(e.message));
+async function start(u){
+ user=u;if(!u){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('logout').classList.add('hidden');$('topUser').textContent='';return}
+ $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
+ try{await ensureProfile(u);await loadProfile();await loadFeed();await loadFriends();await loadNotifications()}catch(e){console.error(e);say('profileMsg',e.message,'error')}
+}
+async function loadProfile(){
+ const r=await client.from('profiles').select('*').eq('id',user.id).single();if(r.error)throw r.error;profile=r.data;
+ $('myAvatar').src=profile.avatar_url||'';$('myName').textContent=profile.display_name||profile.username||'Moki member';$('myEmail').textContent=user.email||'';
+ $('displayName').value=profile.display_name||'';$('username').value=profile.username||'';$('bio').value=profile.bio||'';$('coins').textContent=profile.coins??0;
+}
+function switchTab(name){document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));$(name).classList.remove('hidden');document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));if(name==='chat')loadChatPeople()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+$('google').onclick=async()=>{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)say('authMsg',error.message,'error')};
+$('loginForm').onsubmit=async e=>{e.preventDefault();say('authMsg','Signing in…');const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)say('authMsg',error.message,'error');else{say('authMsg','Login successful','success');await start(data.user)}};
+$('register').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<6)return say('authMsg','Email နှင့် password အနည်းဆုံး ၆ လုံးထည့်ပါ။','error');const un=(email.split('@')[0]||'moki').replace(/[^a-z0-9_]/gi,'_').slice(0,18)+'_'+Math.random().toString(36).slice(2,6);const {data,error}=await client.auth.signUp({email,password,options:{data:{username:un,display_name:un}}});if(error)say('authMsg',error.message,'error');else if(data.session)await start(data.user);else say('authMsg','အကောင့်ဖွင့်ပြီးပါပြီ။ Email ကိုအတည်ပြုပြီး Login ဝင်ပါ။','success')};
+$('logout').onclick=async()=>{const {error}=await client.auth.signOut();if(error)alert(error.message);else start(null)};
+async function loadFeed(){
+ const {data,error}=await client.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles(username,display_name,avatar_url),post_likes(user_id),comments(id)').order('created_at',{ascending:false}).limit(40);
+ if(error){$('posts').innerHTML='<div class="card error">'+esc(error.message)+'<br><small>Database setup လိုအပ်နိုင်ပါတယ်။</small></div>';return}
+ $('posts').innerHTML=data.length?data.map(p=>'<article class="card"><div class="row">'+avatar(p.profiles?.avatar_url,p.profiles?.display_name||p.profiles?.username)+'<div class="grow"><b>'+esc(p.profiles?.display_name||p.profiles?.username||'Moki user')+'</b><div class="muted"><small>'+time(p.created_at)+'</small></div></div></div><p style="white-space:pre-wrap">'+esc(p.content)+'</p>'+(p.media_url?(p.media_type?.startsWith('video')?'<video class="post-media" controls src="'+esc(p.media_url)+'"></video>':'<img class="post-media" src="'+esc(p.media_url)+'" alt="Post media">'):'')+'<div class="post-actions"><button class="'+(p.post_likes?.some(l=>l.user_id===user.id)?'liked':'secondary')+'" onclick="toggleLike(\''+p.id+'\','+(p.post_likes?.some(l=>l.user_id===user.id)?'true':'false')+')">♥ '+(p.post_likes?.length||0)+'</button><button class="secondary" onclick="toggleComments(\''+p.id+'\')">Comments ('+(p.comments?.length||0)+')</button>'+(p.user_id===user.id?'<button class="secondary" onclick="deletePost(\''+p.id+'\')">Delete</button>':'')+'</div><div id="comments-'+p.id+'" class="hidden"><div id="commentlist-'+p.id+'"></div><form onsubmit="addComment(event,\''+p.id+'\')" class="row"><input id="comment-'+p.id+'" placeholder="Comment ရေးပါ…" required><button>Send</button></form></div></article>').join(''):'<div class="card muted">ပထမဆုံး Post ကို မျှဝေလိုက်ပါ။</div>';
+}
+$('publish').onclick=async()=>{const content=$('postText').value.trim(),file=$('postFile').files[0];if(!content&&!file)return say('postMsg','စာ သို့မဟုတ် ဓာတ်ပုံ/ဗီဒီယို ထည့်ပါ။','error');$('publish').disabled=true;say('postMsg','Posting…');try{let url=null,type=null;if(file){if(file.size>50*1024*1024)throw Error('File size 50MB အောက်သာ တင်နိုင်ပါတယ်။');type=file.type;const path=user.id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;url=client.storage.from('moki-media').getPublicUrl(path).data.publicUrl}const r=await client.from('posts').insert({user_id:user.id,content,media_url:url,media_type:type});if(r.error)throw r.error;$('postText').value='';$('postFile').value='';say('postMsg','Post တင်ပြီးပါပြီ။','success');await loadFeed()}catch(e){say('postMsg',e.message,'error')}finally{$('publish').disabled=false}};
+window.toggleLike=async(id,liked)=>{const r=liked?await client.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id):await client.from('post_likes').insert({post_id:id,user_id:user.id});if(r.error)alert(r.error.message);else{if(!liked){const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'like',id,'သင့် Post ကို Like ပေးထားသည်။')}loadFeed()}};
+window.deletePost=async id=>{if(!confirm('ဒီ Post ကို ဖျက်မှာသေချာပါသလား?'))return;const r=await client.from('posts').delete().eq('id',id);if(r.error)alert(r.error.message);else loadFeed()};
+window.toggleComments=async id=>{$('comments-'+id).classList.toggle('hidden');const r=await client.from('comments').select('id,content,created_at,profiles(username,display_name)').eq('post_id',id).order('created_at');if(r.error)return alert(r.error.message);$('commentlist-'+id).innerHTML=r.data.map(c=>'<div class="comment"><b>'+esc(c.profiles?.display_name||c.profiles?.username||'Member')+'</b> '+esc(c.content)+'<div><small>'+time(c.created_at)+'</small></div></div>').join('')||'<small>No comments yet</small>'};
+window.addComment=async(e,id)=>{e.preventDefault();const input=$('comment-'+id),content=input.value.trim();if(!content)return;const r=await client.from('comments').insert({post_id:id,user_id:user.id,content});if(r.error)alert(r.error.message);else{input.value='';const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'comment',id,'သင့် Post တွင် Comment ရေးထားသည်။');toggleComments(id)}};
+async function notify(to,kind,post_id,message){await client.from('notifications').insert({user_id:to,actor_id:user.id,kind,post_id,message})}
+$('searchPeople').onclick=async()=>{const q=$('peopleSearch').value.trim();if(!q)return;const r=await client.from('profiles').select('id,username,display_name,avatar_url').ilike('username','%'+q+'%').neq('id',user.id).limit(15);if(r.error)return $('peopleResults').textContent=r.error.message;$('peopleResults').innerHTML=r.data.map(p=>'<div class="person">'+avatar(p.avatar_url,p.display_name||p.username)+'<div class="grow"><b>'+esc(p.display_name||p.username)+'</b><div class="muted">@'+esc(p.username)+'</div></div><button onclick="addFriend(\''+p.id+'\')">Add</button></div>').join('')||'No users found'};
+window.addFriend=async id=>{const r=await client.from('friendships').insert({requester_id:user.id,addressee_id:id,status:'pending'});if(r.error)alert(r.error.message);else{await notify(id,'friend',null,'Friend request ပို့ထားသည်။');alert('Friend request ပို့ပြီးပါပြီ။')}};
+async function loadFriends(){const r=await client.from('friendships').select('id,requester_id,addressee_id,status,profiles!friendships_requester_id_fkey(username,display_name,avatar_url)').eq('addressee_id',user.id).eq('status','pending');if(r.error){$('requests').textContent=r.error.message;return}$('friendBadge').textContent=r.data.length?'('+r.data.length+')':'';$('requests').innerHTML=r.data.map(f=>'<div class="person"><div class="grow"><b>'+esc(f.profiles?.display_name||f.profiles?.username||'Member')+'</b></div><button onclick="respondFriend(\''+f.id+'\',\'accepted\')">Accept</button><button class="secondary" onclick="respondFriend(\''+f.id+'\',\'declined\')">Decline</button></div>').join('')||'<small>Request မရှိသေးပါ။</small>';
+ const a=await client.from('friendships').select('requester_id,addressee_id,status').eq('status','accepted').or('requester_id.eq.'+user.id+',addressee_id.eq.'+user.id);if(a.error){$('friendList').textContent=a.error.message;return}const ids=a.data.map(x=>x.requester_id===user.id?x.addressee_id:x.requester_id);if(!ids.length){$('friendList').innerHTML='<small>သူငယ်ချင်း မရှိသေးပါ။</small>';return}const ps=await client.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);$('friendList').innerHTML=(ps.data||[]).map(p=>'<div class="person">'+avatar(p.avatar_url,p.display_name||p.username)+'<div class="grow"><b>'+esc(p.display_name||p.username)+'</b><div class="muted">@'+esc(p.username)+'</div></div><button onclick="openChat(\''+p.id+'\',\''+esc(p.display_name||p.username)+'\')">Message</button></div>').join('')}
+window.respondFriend=async(id,status)=>{const r=await client.from('friendships').update({status}).eq('id',id);if(r.error)alert(r.error.message);else{if(status==='accepted'){const f=await client.from('friendships').select('requester_id').eq('id',id).single();if(f.data)await notify(f.data.requester_id,'friend_accepted',null,'Friend request ကို လက်ခံလိုက်သည်။')}loadFriends()}};
+async function loadNotifications(){const r=await client.from('notifications').select('id,message,kind,created_at,read_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(40);if(r.error){$('notifications').textContent=r.error.message;return}const n=r.data||[],unread=n.filter(x=>!x.read_at).length;$('alertBadge').textContent=unread?'('+unread+')':'';$('notifications').innerHTML=n.map(x=>'<div class="notice">'+(!x.read_at?'🔔 ':'')+esc(x.message)+'<div><small>'+time(x.created_at)+'</small></div></div>').join('')||'<small>Notification မရှိသေးပါ။</small>';if(unread)await client.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null)}
+async function loadChatPeople(){const a=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+user.id+',addressee_id.eq.'+user.id);if(a.error){$('chatPeople').textContent=a.error.message;return}const ids=(a.data||[]).map(x=>x.requester_id===user.id?x.addressee_id:x.requester_id);const p=await client.from('profiles').select('id,username,display_name').in('id',ids);$('chatPeople').innerHTML=(p.data||[]).map(x=>'<div class="person"><div class="grow">'+esc(x.display_name||x.username)+'</div><button onclick="openChat(\''+x.id+'\',\''+esc(x.display_name||x.username)+'\')">Chat</button></div>').join('')||'<small>Chat လုပ်ရန် သူငယ်ချင်းအရင် Add လုပ်ပါ။</small>'}
+window.openChat=async(id,name)=>{activeChat=id;$('chatArea').classList.remove('hidden');$('chatTitle').textContent=name;await loadMessages()};
+async function loadMessages(){if(!activeChat)return;const r=await client.from('messages').select('*').or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+activeChat+'),and(sender_id.eq.'+activeChat+',receiver_id.eq.'+user.id+')').order('created_at');if(r.error){$('chatMessages').textContent=r.error.message;return}$('chatMessages').innerHTML=(r.data||[]).map(m=>'<div class="bubble '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+'</small></div></div>').join('');$('chatMessages').scrollTop=$('chatMessages').scrollHeight;await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',activeChat).eq('receiver_id',user.id).is('read_at',null)}
+$('sendForm').onsubmit=async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeChat)return;const r=await client.from('messages').insert({sender_id:user.id,receiver_id:activeChat,content});if(r.error)alert(r.error.message);else{$('messageText').value='';await loadMessages();await notify(activeChat,'message',null,'Message အသစ်ရောက်ရှိနေသည်။')}};
+$('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=client.storage.from('moki-media').getPublicUrl(path).data.publicUrl}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
+client.auth.onAuthStateChange((_e,s)=>{if(s?.user)start(s.user);else if(!s)start(null)});
+client.auth.getSession().then(({data,error})=>{if(error)throw error;return start(data.session?.user||null)}).catch(e=>say('authMsg',e.message,'error'));
 </script>
-</body>
-</html>
+</body></html>
