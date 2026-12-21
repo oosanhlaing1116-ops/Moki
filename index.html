@@ -57,17 +57,16 @@ async function start(u){
   return;
  }
  if(startingUserId===u.id){
-  if(authReady){
-   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
-   switchTab('feed');
-  }
+  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
   return;
  }
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
  say('authMsg','');
- switchTab('feed');
+ switchTab('feed',false,false);
+ await new Promise(resolve=>setTimeout(resolve,0));
+ if(user?.id!==u.id)return;
  try{
   await ensureProfile(u);
   await loadProfile();
@@ -85,14 +84,14 @@ async function loadProfile(){
  $('myAvatar').src=profile.avatar_url||'';$('myName').textContent=profile.display_name||profile.username||'Moki member';$('myEmail').textContent=user.email||'';
  $('displayName').value=profile.display_name||'';$('username').value=profile.username||'';$('bio').value=profile.bio||'';$('coins').textContent=profile.coins??0;
 }
-function switchTab(name,updateUrl=true){
+function switchTab(name,updateUrl=true,load=true){
  const allowed=['feed','friends','chat','alerts','profile'];
  if(!allowed.includes(name))name='feed';
  document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));
  $(name).classList.remove('hidden');
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
- if(!user)return;
+ if(!user||!load)return;
  if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat')loadChatPeople();
@@ -114,7 +113,7 @@ $('loginForm').onsubmit=async e=>{
    const msg=error.message||'Login မအောင်မြင်ပါ။';
    if(/invalid login credentials/i.test(msg))say('authMsg','ဒီ Email အတွက် အကောင့်မရှိသေးခြင်း၊ Password မှားခြင်း၊ သို့မဟုတ် Email မအတည်ပြုရသေးခြင်း ဖြစ်နိုင်ပါတယ်။ Create account ကိုနှိပ်ပြီး အကောင့်ဖွင့်ပါ။','error');
    else say('authMsg',msg,'error');
-  }else if(data.user){say('authMsg','Login အောင်မြင်ပါပြီ။','success');await start(data.user)}
+  }else if(data.user){say('authMsg','Login အောင်မြင်ပါပြီ။','success');void start(data.user)}
  }catch(err){say('authMsg',err.message||'Login မအောင်မြင်ပါ။','error')}
  finally{btn.disabled=false}
 };
@@ -158,17 +157,9 @@ window.openChat=async(id,name)=>{activeChat=id;$('chatArea').classList.remove('h
 async function loadMessages(){if(!activeChat)return;const r=await client.from('messages').select('*').or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+activeChat+'),and(sender_id.eq.'+activeChat+',receiver_id.eq.'+user.id+')').order('created_at');if(r.error){$('chatMessages').textContent=r.error.message;return}$('chatMessages').innerHTML=(r.data||[]).map(m=>'<div class="bubble '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+'</small></div></div>').join('');$('chatMessages').scrollTop=$('chatMessages').scrollHeight;await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',activeChat).eq('receiver_id',user.id).is('read_at',null)}
 $('sendForm').onsubmit=async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeChat)return;const r=await client.from('messages').insert({sender_id:user.id,receiver_id:activeChat,content});if(r.error)alert(r.error.message);else{$('messageText').value='';await loadMessages();await notify(activeChat,'message',null,'Message အသစ်ရောက်ရှိနေသည်။')}};
 $('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=client.storage.from('moki-media').getPublicUrl(path).data.publicUrl}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
-client.auth.onAuthStateChange((_e,s)=>{
- // Do not call Supabase data queries inside this callback; defer startup
- // until the auth state-change callback has returned.
- setTimeout(()=>{
-  if(s?.user)void start(s.user);
-  else if(!s)void start(null);
- },0);
+client.auth.onAuthStateChange((event,s)=>{
+ if(s?.user){void start(s.user);}
+ else if(event==='SIGNED_OUT'||(event==='INITIAL_SESSION'&&!user)){void start(null);}
 });
-client.auth.getSession().then(({data,error})=>{
- if(error)throw error;
- return start(data.session?.user||null);
-}).catch(e=>say('authMsg',e.message,'error'));
 </script>
 </body></html>
