@@ -31,16 +31,7 @@ h2{margin-top:0;font-size:21px}.sub{color:#c4c4d4;font-size:13px}
 <button type="button" id="emailRegister">Create Email Account</button>
 </form>
 </div>
-<div class="login-card">
-<h2>Phone Number Login / Register</h2>
-<form id="phoneAuth">
-<label>Phone number<input id="phone" type="tel" required autocomplete="tel" placeholder="+60123456789"></label>
-<small>Include country code. Malaysia example: +60</small>
-<button type="submit" id="send">Send SMS OTP</button>
-<label>6-digit verification code<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456"></label>
-<button type="button" id="verify">Verify Phone & Continue</button>
-</form>
-</div>
+
 </div>
 <section id="home" hidden>
 <h2>My profile</h2><p id="username"></p><p>Coins: <span id="coins">—</span></p>
@@ -60,42 +51,6 @@ el('googleLogin').onclick=async()=>{
   });
   if(error){msg(error.message);el('googleLogin').disabled=false;}
  }catch(e){msg(e.message);el('googleLogin').disabled=false;}
-};
-const cleanPhone=()=>el('phone').value.trim().replace(/[\s()-]/g,'');
-async function profile(user){
- el('auth').hidden=!!user;el('home').hidden=!user;if(!user)return;
- el('username').textContent=user.email||user.phone||'Moki user';el('coins').textContent='—';
- const {data,error}=await db.from('profiles').select('username,coins').eq('id',user.id).single();
- if(error)return msg('Signed in, but profile is not ready: '+error.message);
- el('username').textContent=data.username;el('coins').textContent=data.coins;
-}
-async function emailAuth(register){
- if(!el('emailAuth').reportValidity())return;
- msg('Please wait…');el('emailLogin').disabled=true;el('emailRegister').disabled=true;
- try{
-  const credentials={email:el('email').value.trim(),password:el('password').value};
-  const {data,error}=await (register?db.auth.signUp(credentials):db.auth.signInWithPassword(credentials));
-  if(error){msg(error.message);return;}
-  if(data.session){msg('Email account ready.');await profile(data.user);}
-  else msg('Account request sent. Check your email to confirm, then log in.');
- }catch(e){msg(e.message);}finally{el('emailLogin').disabled=false;el('emailRegister').disabled=false;}
-}
-el('emailAuth').onsubmit=e=>{e.preventDefault();emailAuth(false);};
-el('emailRegister').onclick=()=>emailAuth(true);
-el('phoneAuth').onsubmit=async e=>{
- e.preventDefault();const phone=cleanPhone();
- if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg('Enter phone number with country code, e.g. +60123456789');return;}
- msg('Sending SMS OTP…');el('send').disabled=true;
- try{const {error}=await db.auth.signInWithOtp({phone});if(error){msg(error.message);return;}msg('OTP sent. Check your SMS and enter the 6-digit code.');}
- catch(e){msg(e.message);}finally{el('send').disabled=false;}
-};
-el('verify').onclick=async()=>{
- const phone=cleanPhone(),token=el('otp').value.trim();
- if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg('Enter phone number with country code first.');return;}
- if(!/^\d{6}$/.test(token)){msg('Enter the 6-digit SMS code.');return;}
- msg('Verifying OTP…');el('verify').disabled=true;
- try{const {data,error}=await db.auth.verifyOtp({phone,token,type:'sms'});if(error){msg(error.message);return;}msg('Phone verified. Welcome to Moki!');await profile(data.user);}
- catch(e){msg(e.message);}finally{el('verify').disabled=false;}
 };
 el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)return msg(error.message);msg('');await profile(null);};
 db.auth.getSession().then(({data,error})=>error?msg(error.message):profile(data.session?.user)).catch(e=>msg(e.message));
