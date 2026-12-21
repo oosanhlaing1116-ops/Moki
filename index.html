@@ -31,29 +31,93 @@ h2{margin-top:0;font-size:21px}.sub{color:#c4c4d4;font-size:13px}
 <button type="button" id="emailRegister">Create Email Account</button>
 </form>
 </div>
-
 </div>
 <section id="home" hidden>
 <h2>My profile</h2><p id="username"></p><p>Coins: <span id="coins">—</span></p>
 <button id="logout">Logout</button>
 </section>
-<p id="message" role="status"></p>
+<p id="message" role="status" aria-live="polite"></p>
 </main>
 <script>
-const el=id=>document.getElementById(id),msg=t=>el('message').textContent=t;
-const db=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY');
-el('googleLogin').onclick=async()=>{
- msg('Connecting to Google…');el('googleLogin').disabled=true;
- try{
-  const {error}=await db.auth.signInWithOAuth({
-   provider:'google',
-   options:{redirectTo:window.location.origin+window.location.pathname}
-  });
-  if(error){msg(error.message);el('googleLogin').disabled=false;}
- }catch(e){msg(e.message);el('googleLogin').disabled=false;}
-};
-el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)return msg(error.message);msg('');await profile(null);};
-db.auth.getSession().then(({data,error})=>error?msg(error.message):profile(data.session?.user)).catch(e=>msg(e.message));
+const el=id=>document.getElementById(id);
+const msg=t=>{el('message').textContent=t||'';};
+const db=supabase.createClient(
+  'https://mhwhsncmzywoseanngsi.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY'
+);
+const appRedirect=window.location.origin+window.location.pathname;
+
+async function showProfile(user){
+  const loggedIn=!!user;
+  el('auth').hidden=loggedIn;
+  el('home').hidden=!loggedIn;
+  if(!loggedIn){el('username').textContent='';el('coins').textContent='—';return;}
+  el('username').textContent=user.user_metadata?.full_name||user.user_metadata?.name||user.email||'Signed in';
+  try{
+    const {data,error}=await db.from('profiles').select('username,coins').eq('id',user.id).maybeSingle();
+    if(error) throw error;
+    if(data){
+      el('username').textContent=data.username||el('username').textContent;
+      el('coins').textContent=data.coins??0;
+    }else{
+      el('coins').textContent='—';
+    }
+  }catch(e){
+    console.warn('Profile lookup:',e.message);
+    el('coins').textContent='—';
+  }
+}
+
+el('googleLogin').addEventListener('click',async()=>{
+  const button=el('googleLogin');
+  button.disabled=true;msg('Connecting to Google…');
+  try{
+    const {error}=await db.auth.signInWithOAuth({
+      provider:'google',
+      options:{redirectTo:appRedirect,queryParams:{prompt:'select_account'}}
+    });
+    if(error) throw error;
+  }catch(e){msg(e.message||'Google sign-in failed.');button.disabled=false;}
+});
+
+el('emailAuth').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=el('emailLogin');button.disabled=true;msg('Signing in…');
+  try{
+    const {data,error}=await db.auth.signInWithPassword({
+      email:el('email').value.trim(),password:el('password').value
+    });
+    if(error) throw error;
+    await showProfile(data.user);
+    msg('Signed in successfully.');
+  }catch(e){msg(e.message||'Email sign-in failed.');}
+  finally{button.disabled=false;}
+});
+
+el('emailRegister').addEventListener('click',async()=>{
+  const button=el('emailRegister');button.disabled=true;msg('Creating account…');
+  try{
+    const email=el('email').value.trim(),password=el('password').value;
+    if(!email||password.length<6) throw new Error('Enter a valid email and a password with at least 6 characters.');
+    const username=(email.split('@')[0]||'moki_user').replace(/[^a-zA-Z0-9_]/g,'_').slice(0,24)+'_'+Math.random().toString(36).slice(2,6);
+    const {data,error}=await db.auth.signUp({email,password,options:{data:{username,display_name:username}}});
+    if(error) throw error;
+    msg(data.session?'Account created.':'Account created. Check your email to confirm, then sign in.');
+    if(data.user&&data.session) await showProfile(data.user);
+  }catch(e){msg(e.message||'Account creation failed.');}
+  finally{button.disabled=false;}
+});
+
+el('logout').addEventListener('click',async()=>{
+  const {error}=await db.auth.signOut();
+  if(error){msg(error.message);return;}
+  msg('Signed out.');
+});
+db.auth.onAuthStateChange((_event,session)=>{showProfile(session?.user||null).catch(e=>msg(e.message));});
+db.auth.getSession().then(({data,error})=>{
+  if(error) throw error;
+  return showProfile(data.session?.user||null);
+}).catch(e=>msg(e.message));
 </script>
 </body>
 </html>
