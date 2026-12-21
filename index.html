@@ -105,9 +105,10 @@ async function loadProfile(){
  const r=await client.from('profiles').select('*').eq('id',user.id).single();if(r.error)throw r.error;profile=r.data;
  $('myAvatar').src=profile.avatar_url||'';$('myName').textContent=profile.display_name||profile.username||'Moki member';$('myEmail').textContent=user.email||'';
  $('displayName').value=profile.display_name||'';$('username').value=profile.username||'';$('bio').value=profile.bio||'';$('coins').textContent=profile.coins??0;
- const [posts,followers,following]=await Promise.all([client.from('posts').select('id',{count:'exact',head:true}).eq('user_id',user.id),client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',user.id),client.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',user.id)]);
- if(posts.error||followers.error||following.error)throw (posts.error||followers.error||following.error);
- $('myPostCount').textContent=posts.count??0;$('myFollowerCount').textContent=followers.count??0;$('myFollowingCount').textContent=following.count??0;
+ // Statistics are optional: never block sign-in or app startup if a count query is denied.
+ const stats=await Promise.allSettled([client.from('posts').select('id',{count:'exact',head:true}).eq('user_id',user.id),client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',user.id),client.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',user.id)]);
+ const ids=['myPostCount','myFollowerCount','myFollowingCount'];
+ stats.forEach((result,i)=>{const el=$(ids[i]);if(el)el.textContent=result.status==='fulfilled'&&!result.value.error?(result.value.count??0):'—'});
 }
 function switchTab(name,updateUrl=true,load=true){
  const allowed=['feed','friends','chat','alerts','profile','upload','search'];
