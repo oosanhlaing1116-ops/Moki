@@ -50,21 +50,21 @@ async function ensureProfile(u){
  const ins=await client.from('profiles').insert(row).select().single();if(ins.error)throw ins.error;profile=ins.data;
 }
 async function start(u){
- if(u && startingUserId===u.id && authReady){$('auth').classList.add('hidden');$('app').classList.remove('hidden');return}
- user=u;
- if(!u){startingUserId=null;authReady=true;
  if(!u){
+  user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
   $('auth').classList.remove('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
   return;
  }
- startingUserId=u.id;authReady=false;
- $('auth').classList.add('hidden');
- $('app').classList.remove('hidden');
- $('logout').classList.remove('hidden');
- $('topUser').textContent=u.email||'Moki member';
- switchTab('feed');
+ if(startingUserId===u.id && authReady){
+  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
+  switchTab('feed');return;
+ }
+ user=u;startingUserId=u.id;authReady=false;
+ $('auth').classList.add('hidden');$('app').classList.remove('hidden');
+ $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
  say('authMsg','');
+ switchTab('feed');
  try{
   await ensureProfile(u);
   await loadProfile();
