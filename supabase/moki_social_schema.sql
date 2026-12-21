@@ -68,6 +68,21 @@ create table if not exists public.notifications (
   created_at timestamptz not null default now()
 );
 
+
+-- Explicit profile relationships used by PostgREST embedded selects in the web app.
+do $
+begin
+  if not exists (select 1 from pg_constraint where conname='posts_user_profile_fkey' and conrelid='public.posts'::regclass) then
+    alter table public.posts add constraint posts_user_profile_fkey foreign key (user_id) references public.profiles(id) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conname='comments_user_profile_fkey' and conrelid='public.comments'::regclass) then
+    alter table public.comments add constraint comments_user_profile_fkey foreign key (user_id) references public.profiles(id) on delete cascade;
+  end if;
+  if not exists (select 1 from pg_constraint where conname='friendships_requester_profile_fkey' and conrelid='public.friendships'::regclass) then
+    alter table public.friendships add constraint friendships_requester_profile_fkey foreign key (requester_id) references public.profiles(id) on delete cascade;
+  end if;
+end $;
+
 create index if not exists posts_created_idx on public.posts(created_at desc);
 create index if not exists comments_post_idx on public.comments(post_id,created_at);
 create index if not exists messages_pair_idx on public.messages(sender_id,receiver_id,created_at desc);
