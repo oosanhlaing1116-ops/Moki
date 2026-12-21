@@ -1,7 +1,65 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moki</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script><style>*{box-sizing:border-box}body{background:#10101c;color:white;font:16px system-ui;margin:0}main{max-width:420px;margin:auto;padding:32px 24px}h1{font-size:48px;color:#a78bfa;text-align:center}input,button{width:100%;padding:15px;margin:8px 0;border:0;border-radius:12px;font:inherit}input{background:#242438;color:white}button{background:#7c3aed;color:white;cursor:pointer}section{background:#242438;padding:20px;border-radius:18px}#message{overflow-wrap:anywhere}</style></head><body><main><h1>Moki</h1><form id="auth"><h2>Welcome to Moki</h2><label>Email<input id="email" type="email" required autocomplete="email"></label><label>Password<input id="password" type="password" required minlength="6" autocomplete="current-password"></label><button type="submit">Login</button><button type="button" id="register">Create account</button></form><section id="home" hidden><h2>My profile</h2><p id="username"></p><p>Coins: <span id="coins">—</span></p><button id="logout">Logout</button></section><p id="message" role="status"></p></main><script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moki</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
+<style>
+*{box-sizing:border-box}body{background:#10101c;color:white;font:16px system-ui;margin:0}
+main{max-width:420px;margin:auto;padding:32px 24px}h1{font-size:48px;color:#a78bfa;text-align:center}
+input,button{width:100%;padding:15px;margin:8px 0;border:0;border-radius:12px;font:inherit}
+input{background:#242438;color:white}button{background:#7c3aed;color:white;cursor:pointer}
+section{background:#242438;padding:20px;border-radius:18px}#message{overflow-wrap:anywhere}
+small{color:#c4c4d4}
+</style>
+</head>
+<body>
+<main>
+<h1>Moki</h1>
+<form id="auth">
+<h2>Welcome to Moki</h2>
+<label>Phone number<input id="phone" type="tel" required autocomplete="tel" placeholder="+60123456789"></label>
+<small>Include country code, for example Malaysia: +60</small>
+<button type="submit" id="send">Send OTP code</button>
+<label>6-digit verification code<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456"></label>
+<button type="button" id="verify">Verify and continue</button>
+</form>
+<section id="home" hidden>
+<h2>My profile</h2><p id="username"></p><p>Coins: <span id="coins">—</span></p>
+<button id="logout">Logout</button>
+</section>
+<p id="message" role="status"></p>
+</main>
+<script>
 const el=id=>document.getElementById(id),msg=t=>el('message').textContent=t;
 const db=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY');
-async function profile(user){el('auth').hidden=!!user;el('home').hidden=!user;if(!user)return;el('username').textContent=user.email;el('coins').textContent='—';const {data,error}=await db.from('profiles').select('username,coins').eq('id',user.id).single();if(error)return msg(error.message);el('username').textContent=data.username;el('coins').textContent=data.coins;}
-async function auth(register){if(!el('auth').reportValidity())return;msg('Please wait…');try{const credentials={email:el('email').value.trim(),password:el('password').value};const {data,error}=await (register?db.auth.signUp(credentials):db.auth.signInWithPassword(credentials));if(error)return msg(error.message);msg(data.session?'':'Check your email to confirm your account.');if(data.session)await profile(data.user);}catch(e){msg(e.message);}}
-el('auth').onsubmit=e=>{e.preventDefault();auth(false)};el('register').onclick=()=>auth(true);el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)return msg(error.message);msg('');await profile(null)};db.auth.getSession().then(({data,error})=>error?msg(error.message):profile(data.session?.user)).catch(e=>msg(e.message));
-</script></body></html>
+const cleanPhone=()=>el('phone').value.trim().replace(/[\s()-]/g,'');
+async function profile(user){
+ el('auth').hidden=!!user;el('home').hidden=!user;if(!user)return;
+ el('username').textContent=user.phone||'Moki user';el('coins').textContent='—';
+ const {data,error}=await db.from('profiles').select('username,coins').eq('id',user.id).single();
+ if(error)return msg('Signed in, but profile is not ready: '+error.message);
+ el('username').textContent=data.username;el('coins').textContent=data.coins;
+}
+el('auth').onsubmit=async e=>{
+ e.preventDefault();const phone=cleanPhone();
+ if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg('Enter phone number with country code, e.g. +60123456789');return;}
+ msg('Sending OTP…');el('send').disabled=true;
+ try{const {error}=await db.auth.signInWithOtp({phone});
+ if(error){msg(error.message);return;}msg('OTP sent. Check your SMS and enter the 6-digit code.');}
+ catch(e){msg(e.message);}finally{el('send').disabled=false;}
+};
+el('verify').onclick=async()=>{
+ const phone=cleanPhone(),token=el('otp').value.trim();
+ if(!/^\+[1-9]\d{7,14}$/.test(phone)){msg('Enter phone number with country code first.');return;}
+ if(!/^\d{6}$/.test(token)){msg('Enter the 6-digit SMS code.');return;}
+ msg('Verifying…');el('verify').disabled=true;
+ try{const {data,error}=await db.auth.verifyOtp({phone,token,type:'sms'});
+ if(error){msg(error.message);return;}msg('Phone verified. Welcome to Moki!');await profile(data.user);}
+ catch(e){msg(e.message);}finally{el('verify').disabled=false;}
+};
+el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)return msg(error.message);msg('');await profile(null);};
+db.auth.getSession().then(({data,error})=>error?msg(error.message):profile(data.session?.user)).catch(e=>msg(e.message));
+</script>
+</body>
+</html>
