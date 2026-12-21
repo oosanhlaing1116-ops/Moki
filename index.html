@@ -19,6 +19,10 @@ h2{margin-top:0;font-size:21px}.sub{color:#c4c4d4;font-size:13px}
 <h1>Moki</h1>
 <div id="auth">
 <div class="login-card">
+<h2>Google Login</h2>
+<button type="button" id="googleLogin" style="background:#fff;color:#222">Continue with Google</button>
+</div>
+<div class="login-card">
 <h2>Email Login / Register</h2>
 <form id="emailAuth">
 <label>Email<input id="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
@@ -47,6 +51,16 @@ h2{margin-top:0;font-size:21px}.sub{color:#c4c4d4;font-size:13px}
 <script>
 const el=id=>document.getElementById(id),msg=t=>el('message').textContent=t;
 const db=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY');
+el('googleLogin').onclick=async()=>{
+ msg('Connecting to Google…');el('googleLogin').disabled=true;
+ try{
+  const {error}=await db.auth.signInWithOAuth({
+   provider:'google',
+   options:{redirectTo:window.location.origin+window.location.pathname}
+  });
+  if(error){msg(error.message);el('googleLogin').disabled=false;}
+ }catch(e){msg(e.message);el('googleLogin').disabled=false;}
+};
 const cleanPhone=()=>el('phone').value.trim().replace(/[\s()-]/g,'');
 async function profile(user){
  el('auth').hidden=!!user;el('home').hidden=!user;if(!user)return;
