@@ -50,9 +50,28 @@ async function ensureProfile(u){
  const ins=await client.from('profiles').insert(row).select().single();if(ins.error)throw ins.error;profile=ins.data;
 }
 async function start(u){
- user=u;if(!u){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('logout').classList.add('hidden');$('topUser').textContent='';return}
- $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
- try{await ensureProfile(u);await loadProfile();await loadFeed();await loadFriends();await loadNotifications()}catch(e){console.error(e);say('profileMsg',e.message,'error')}
+ user=u;
+ if(!u){
+  $('auth').classList.remove('hidden');$('app').classList.add('hidden');
+  $('logout').classList.add('hidden');$('topUser').textContent='';
+  return;
+ }
+ $('auth').classList.add('hidden');
+ $('app').classList.remove('hidden');
+ $('logout').classList.remove('hidden');
+ $('topUser').textContent=u.email||'Moki member';
+ switchTab('feed');
+ say('authMsg','');
+ try{
+  await ensureProfile(u);
+  await loadProfile();
+  await loadFeed();
+  await loadFriends();
+  await loadNotifications();
+ }catch(e){
+  console.error('Moki startup error:',e);
+  say('profileMsg','Home ဖွင့်ပြီးပါပြီ၊ ဒေတာဖတ်ရာတွင် ပြဿနာရှိသည်: '+(e.message||e),'error');
+ }
 }
 async function loadProfile(){
  const r=await client.from('profiles').select('*').eq('id',user.id).single();if(r.error)throw r.error;profile=r.data;
