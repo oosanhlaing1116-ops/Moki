@@ -70,7 +70,9 @@ async function start(u){
   authReady=true;
  }catch(e){
   console.error('Moki startup error:',e);
-  say('profileMsg','Home ဖွင့်ပြီးပါပြီ၊ ဒေတာဖတ်ရာတွင် ပြဿနာရှိသည်: '+(e.message||e),'error');
+  startingUserId=null;
+  authReady=false;
+  say('profileMsg','Home ဖွင့်ပြီးပါပြီ၊ ဒေတာဖတ်ရာတွင် ပြဿနာရှိသည်: '+(e.message||e)+'။ ပြန်စမ်းနိုင်ပါသည်။','error');
  }
 }
 async function loadProfile(){
