@@ -103,8 +103,38 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dat
 window.addEventListener('hashchange',()=>{if(user)switchTab(location.hash.slice(1),false)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user){const tab=location.hash.slice(1)||'feed';if(tab==='feed')loadFeed();else if(tab==='friends')loadFriends();else if(tab==='alerts')loadNotifications();else if(tab==='chat'){loadChatPeople();if(activeChat)loadMessages()}}});
 $('google').onclick=async()=>{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)say('authMsg',error.message,'error')};
-$('loginForm').onsubmit=async e=>{e.preventDefault();say('authMsg','Signing in…');const {data,error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)say('authMsg',error.message,'error');else{say('authMsg','Login successful','success');await start(data.user)}};
-$('register').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<6)return say('authMsg','Email နှင့် password အနည်းဆုံး ၆ လုံးထည့်ပါ။','error');const un=(email.split('@')[0]||'moki').replace(/[^a-z0-9_]/gi,'_').slice(0,18)+'_'+Math.random().toString(36).slice(2,6);const {data,error}=await client.auth.signUp({email,password,options:{data:{username:un,display_name:un}}});if(error)say('authMsg',error.message,'error');else if(data.session)await start(data.user);else say('authMsg','အကောင့်ဖွင့်ပြီးပါပြီ။ Email ကိုအတည်ပြုပြီး Login ဝင်ပါ။','success')};
+$('loginForm').onsubmit=async e=>{
+ e.preventDefault();
+ const email=$('email').value.trim().toLowerCase(),password=$('password').value;
+ if(!email||!password)return say('authMsg','Email နှင့် Password ဖြည့်ပါ။','error');
+ const btn=$('loginForm').querySelector('button[type="submit"]');btn.disabled=true;say('authMsg','အကောင့်ဝင်နေသည်…');
+ try{
+  const {data,error}=await client.auth.signInWithPassword({email,password});
+  if(error){
+   const msg=error.message||'Login မအောင်မြင်ပါ။';
+   if(/invalid login credentials/i.test(msg))say('authMsg','ဒီ Email အတွက် အကောင့်မရှိသေးခြင်း၊ Password မှားခြင်း၊ သို့မဟုတ် Email မအတည်ပြုရသေးခြင်း ဖြစ်နိုင်ပါတယ်။ Create account ကိုနှိပ်ပြီး အကောင့်ဖွင့်ပါ။','error');
+   else say('authMsg',msg,'error');
+  }else if(data.user){say('authMsg','Login အောင်မြင်ပါပြီ။','success');await start(data.user)}
+ }catch(err){say('authMsg',err.message||'Login မအောင်မြင်ပါ။','error')}
+ finally{btn.disabled=false}
+};
+$('register').onclick=async()=>{
+ const email=$('email').value.trim().toLowerCase(),password=$('password').value;
+ if(!email||!/^\S+@\S+\.\S+$/.test(email)||password.length<6)return say('authMsg','မှန်ကန်သော Email နှင့် အနည်းဆုံး ၆ လုံးရှိသော Password ထည့်ပါ။','error');
+ const btn=$('register');btn.disabled=true;say('authMsg','အကောင့်ဖွင့်နေသည်…');
+ const un=(email.split('@')[0]||'moki').toLowerCase().replace(/[^a-z0-9_]/g,'_').slice(0,18)+'_'+Math.random().toString(36).slice(2,6);
+ try{
+  const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{username:un,display_name:un}}});
+  if(error){say('authMsg',error.message,'error');return}
+  if(data.session&&data.user){say('authMsg','အကောင့်ဖွင့်ပြီးပါပြီ။ Home ဖွင့်နေသည်…','success');await start(data.user)}
+  else if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
+   say('authMsg','ဒီ Email နဲ့ အကောင့်ရှိပြီးသား ဖြစ်နိုင်ပါတယ်။ Login ကိုနှိပ်ပါ၊ Password မမှတ်မိပါက Supabase မှ Password reset လိုအပ်ပါမည်။','error');
+  }else{
+   say('authMsg','အကောင့်ဖွင့်ရန် တောင်းဆိုမှု အောင်မြင်ပါပြီ။ Supabase က Email အတည်ပြုရန် လိုအပ်ပါက Inbox / Spam ထဲက Confirm link ကိုနှိပ်ပြီးနောက် Login ဝင်ပါ။ Email မရောက်ပါက Supabase Auth Email/SMTP setting ကို စစ်ရပါမည်။','success');
+  }
+ }catch(err){say('authMsg',err.message||'အကောင့်ဖွင့်မရပါ။','error')}
+ finally{btn.disabled=false}
+};
 $('logout').onclick=async()=>{const {error}=await client.auth.signOut();if(error)alert(error.message);else start(null)};
 async function loadFeed(){
  const {data,error}=await client.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_profile_fkey(username,display_name,avatar_url),post_likes(user_id),comments(id)').order('created_at',{ascending:false}).limit(40);
