@@ -56,9 +56,12 @@ async function start(u){
   $('logout').classList.add('hidden');$('topUser').textContent='';
   return;
  }
- if(startingUserId===u.id && authReady){
-  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
-  switchTab('feed');return;
+ if(startingUserId===u.id){
+  if(authReady){
+   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
+   switchTab('feed');
+  }
+  return;
  }
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
@@ -126,8 +129,12 @@ async function loadMessages(){if(!activeChat)return;const r=await client.from('m
 $('sendForm').onsubmit=async e=>{e.preventDefault();const content=$('messageText').value.trim();if(!content||!activeChat)return;const r=await client.from('messages').insert({sender_id:user.id,receiver_id:activeChat,content});if(r.error)alert(r.error.message);else{$('messageText').value='';await loadMessages();await notify(activeChat,'message',null,'Message အသစ်ရောက်ရှိနေသည်။')}};
 $('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=client.storage.from('moki-media').getPublicUrl(path).data.publicUrl}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
 client.auth.onAuthStateChange((_e,s)=>{
- if(s?.user)start(s.user);
- else if(!s)start(null);
+ // Do not call Supabase data queries inside this callback; defer startup
+ // until the auth state-change callback has returned.
+ setTimeout(()=>{
+  if(s?.user)void start(s.user);
+  else if(!s)void start(null);
+ },0);
 });
 client.auth.getSession().then(({data,error})=>{
  if(error)throw error;
