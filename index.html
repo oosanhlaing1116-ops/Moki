@@ -3982,6 +3982,18 @@ adminButton.onclick=async()=>{
   'Failed / rejected: '+(payoutSummary.failed_count||0),
   'Currently reserved: '+money(payoutSummary.reserved_amount_minor)
  ]);
+ const paidSummary=data?.paid_coin_summary||{};
+ card('Paid Coin & LIVE Gift Accounting',[
+  'Active real-money coin packages: '+(paidSummary.active_package_count||0),
+  'Active paid LIVE gifts: '+(paidSummary.active_gift_count||0),
+  'Paid wallets with balance: '+(paidSummary.paid_wallet_count||0),
+  'Paid coins outstanding: '+Number(paidSummary.paid_coins_outstanding||0).toLocaleString('en-MY'),
+  'Pending purchase intents: '+(paidSummary.pending_purchase_intents||0),
+  'Credited real-money purchases: '+(paidSummary.credited_purchase_count||0)+' · '+money(paidSummary.credited_purchase_gross_minor),
+  'Paid LIVE gifts: '+(paidSummary.paid_live_gift_count||0)+' · '+money(paidSummary.paid_live_gift_gross_minor),
+  'Moki LIVE gift commission: '+money(paidSummary.paid_live_gift_platform_fee_minor),
+  'Creator LIVE gift earnings: '+money(paidSummary.paid_live_gift_creator_earnings_minor)
+ ]);
  const ledgerWarnings=Number(ledger.unbalanced_posted_transactions||0)+Number(ledger.negative_account_balances||0);
  card('Ledger Integrity Check',[
   'Unbalanced posted transactions: '+(ledger.unbalanced_posted_transactions||0),
