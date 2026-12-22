@@ -1537,17 +1537,19 @@ function mokiStopLiveProcessedStream(){
  if(mokiLiveCanvasStream){mokiLiveCanvasStream.getTracks().forEach(t=>t.stop());mokiLiveCanvasStream=null}
  mokiLiveHostStream=null
 }
+function mokiLiveScreenActive(uid){return user?.id===uid&&!$('upload').classList.contains('hidden')&&$('mokiCameraStudio').dataset.mode==='live'}
 async function mokiLiveStartHost(){
  if(mokiLiveStreamId||mokiLiveViewerStreamId||$('mokiStartLive').disabled)return;
  if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return mokiLiveStatus('ဒီ Browser မှာ LIVE မရနိုင်ပါ။');
- $('mokiStartLive').disabled=true;
+ $('mokiStartLive').disabled=true;const uid=user.id;
  try{
   if(!mokiCameraStream)await startMokiCamera();
-  if(!mokiCameraStream)return;
+  if(!mokiCameraStream||!mokiLiveScreenActive(uid))return;
   const title=$('mokiLiveTitle').value.trim()||'Moki LIVE';
   const created=await client.from('moki_live_streams').insert({host_id:user.id,title,status:'live'}).select('id').single();
   if(created.error)throw created.error;
+  if(!mokiLiveScreenActive(uid)){await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',created.data.id).eq('host_id',uid);return;}
   mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCreateLiveProcessedStream();
   $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
   $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;
@@ -1606,11 +1608,14 @@ async function mokiLiveStopHost(){
  mokiLiveStreamId=null;mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
  $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
 }
+let mokiLiveListRequest=0;
 async function mokiLiveLoadList(){
+ const request=++mokiLiveListRequest,uid=user?.id;if(!uid)return;
  const box=$('mokiLiveList');box.querySelectorAll('.moki-live-item,.moki-live-list-message').forEach(x=>x.remove());
  const {data,error}=await client.from('moki_live_streams').select('id,host_id,title,created_at').eq('status','live').order('created_at',{ascending:false}).limit(30);
+ if(request!==mokiLiveListRequest||!mokiLiveScreenActive(uid))return;
  if(error){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">'+esc(error.message)+'</p>');return}
- if(!data?.length){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">လက်ရှိ LIVE မရှိသေးပါ။</p>');return}
+ if(!data?.some(item=>item.host_id!==uid)){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">လက်ရှိ LIVE မရှိသေးပါ။</p>');return}
  for(const item of data){
   if(item.host_id===user.id)continue;
   const row=document.createElement('div');row.className='moki-live-item';
@@ -1619,23 +1624,29 @@ async function mokiLiveLoadList(){
   watch.onclick=()=>void mokiLiveJoin(item);row.append(title,watch);box.append(row);
  }
 }
+let mokiLiveJoining=false;
 async function mokiLiveJoin(item){
+ if(mokiLiveJoining)return;
  if(mokiLiveStreamId||$('mokiStartLive').disabled)return;
  if(!user||!navigator.onLine)return mokiLiveStatus('Internet ချိတ်ဆက်ပါ။');
- if(mokiLiveViewerPc)await mokiLiveLeave();
+ mokiLiveJoining=true;const uid=user.id;
  try{
+  if(mokiLiveViewerStreamId)await mokiLiveLeave();
+  if(!mokiLiveScreenActive(uid))return;
   mokiLiveViewerId=item.host_id;mokiLiveViewerStreamId=item.id;
-  const pc=new RTCPeerConnection(await mokiLivePeerConfig());mokiLiveViewerPc=pc;
+  const config=await mokiLivePeerConfig();if(!mokiLiveScreenActive(uid)||mokiLiveViewerStreamId!==item.id)return;
+  const pc=new RTCPeerConnection(config);mokiLiveViewerPc=pc;
   mokiLiveIceQueues.set('viewer',[]);
-  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(mokiLiveViewerPc!==pc)return;if(pc.connectionState==='connected')mokiLiveStatus('LIVE ကြည့်ရှုနေပါပြီ။');else if(pc.connectionState==='connecting')mokiLiveStatus('LIVE ချိတ်ဆက်နေသည်…');else if(pc.connectionState==='disconnected')mokiLiveStatus('Internet မတည်ငြိမ်ပါ။ ပြန်ချိတ်ဆက်ရန် ကြိုးစားနေသည်…');else if(pc.connectionState==='failed'){mokiLiveStatus('LIVE ချိတ်ဆက်မှု မအောင်မြင်ပါ။ Network/TURN ကိုစစ်ပါ။');void mokiLiveLeave()}};
+  pc.ontrack=e=>{if(mokiLiveViewerPc!==pc)return;$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(mokiLiveViewerPc!==pc)return;if(pc.connectionState==='connected')mokiLiveStatus('LIVE ကြည့်ရှုနေပါပြီ။');else if(pc.connectionState==='connecting')mokiLiveStatus('LIVE ချိတ်ဆက်နေသည်…');else if(pc.connectionState==='disconnected')mokiLiveStatus('Internet မတည်ငြိမ်ပါ။ ပြန်ချိတ်ဆက်ရန် ကြိုးစားနေသည်…');else if(pc.connectionState==='failed'){mokiLiveStatus('LIVE ချိတ်ဆက်မှု မအောင်မြင်ပါ။ Network/TURN ကိုစစ်ပါ။');void mokiLiveLeave()}};
   pc.onicecandidate=e=>{if(e.candidate){const kind=e.candidate.type||'unknown';mokiLiveStatus('LIVE ICE: '+kind.toUpperCase()+' candidate ရရှိပါပြီ။');void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(err=>mokiLiveStatus('ICE ပို့မရပါ: '+err.message))}};
   const channel=client.channel('moki-live-viewer-'+item.id+'-'+user.id)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new));
   mokiLiveChannel=channel;
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
+  if(!mokiLiveScreenActive(uid)||mokiLiveViewerPc!==pc)return;
   await mokiLiveSend(item.id,item.host_id,'join',{});$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='LIVE'
   $('mokiLeaveLive').hidden=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');
- }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);await mokiLiveLeave()}
+ }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);if(mokiLiveViewerStreamId===item.id)await mokiLiveLeave()}finally{mokiLiveJoining=false}
 }
 async function mokiLiveViewerSignal(row){
  if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId)return;
