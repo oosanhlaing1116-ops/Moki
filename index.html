@@ -34,7 +34,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <div id="feedbar"><button id="following">Following</button><button id="foryou" class="active">For You</button><button id="soundToggle" aria-pressed="false" title="ဗီဒီယိုအသံ ဖွင့်/ပိတ်">🔇 အသံပိတ်</button></div><div id="posts"><div class="card">Loading…</div></div></section><section id="upload" class="tab hidden"><div class="card"><h3>Create post</h3><p class="muted">ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံ မျှဝေပါ · ဗီဒီယို 350MB / ဓာတ်ပုံ 10MB အထိ</p><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><label>Record video<input id="recordVideo" type="file" accept="video/*" capture="environment"></label><video id="previewVideo" controls playsinline style="width:100%;max-height:320px" hidden></video><img id="previewImage" alt="Photo preview" style="width:100%;max-height:320px;object-fit:contain;border-radius:12px" hidden><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
 </section><section id="search" class="tab hidden"><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div><button onclick="switchTab('friends')">Friends <span id="friendBadge"></span></button></section><section id="friends" class="tab hidden"><div class="card"><h3>Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
 <section id="chat" class="tab hidden"><div class="card"><h3>Inbox</h3><button onclick="switchTab('alerts')">Notifications <span id="alertBadge"></span></button><div class="card" style="margin:12px 0"><div class="row" style="justify-content:space-between;align-items:center"><h4 style="margin:4px 0">☎ Call History</h4><button id="refreshCallHistory" class="secondary" type="button">Refresh</button></div><div id="callHistory" class="muted">ခေါ်ဆိုမှုမှတ်တမ်း ဖတ်နေသည်…</div></div><div class="row" style="margin:8px 0"><button id="createGroupBtn" type="button" class="secondary">＋ Create Group</button></div><div id="groupPeople"></div><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div class="row"><button id="audioCallBtn" class="secondary" type="button">☎ Voice Call</button><button id="videoCallBtn" class="secondary" type="button">▣ Video Call</button></div><input id="messageSearch" type="search" placeholder="ဒီ Chat ထဲက စာများ ရှာရန်…" aria-label="Search messages" style="margin:8px 0"><div id="pinnedMessage" class="hidden" style="padding:9px 12px;margin:6px 0;border-left:3px solid var(--accent,#777);background:rgba(127,127,127,.12);border-radius:8px"><span id="pinnedMessageText"></span><button id="unpinMessage" type="button" class="secondary" style="float:right;padding:2px 8px">Unpin</button></div><div id="chatMessages" class="chatbox"></div><div id="replyPreview" class="hidden" style="padding:8px 10px;margin:6px 0;border-left:3px solid var(--accent,#777);background:rgba(127,127,127,.12);border-radius:8px"><span id="replyPreviewText"></span><button id="cancelReply" type="button" class="secondary" style="float:right;padding:2px 8px">×</button></div><small id="typingIndicator" class="muted" aria-live="polite"></small><div id="chatUploadStatus" class="muted" aria-live="polite" style="font-size:12px;margin:4px 0"></div><div class="row" style="gap:8px;align-items:center"><label for="chatAttachment" class="secondary" style="padding:9px 12px;border:1px solid var(--border);border-radius:9px;cursor:pointer">📎 Attach</label><input id="chatAttachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,audio/webm,audio/ogg,audio/mp4,audio/mpeg,audio/wav"><button id="recordVoiceBtn" type="button" class="secondary" style="padding:9px 12px;white-space:nowrap">🎙 Record voice</button> style="min-width:0;flex:1;font-size:12px"><button id="clearChatAttachment" type="button" class="secondary" style="padding:8px">×</button></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ သို့မဟုတ် ဖိုင်ပို့ပါ…"><button>Send</button></form></div></div><div id="callPanel" class="card hidden"><h3 id="callTitle">Call</h3><p id="callStatus" class="muted"></p><video id="remoteCallVideo" autoplay playsinline style="width:100%;max-height:42vh;background:#000;border-radius:12px" hidden></video><video id="localCallVideo" autoplay muted playsinline style="width:120px;max-height:140px;background:#222;border-radius:10px" hidden></video><audio id="remoteCallAudio" autoplay></audio><div id="incomingCallActions" class="row hidden"><button id="acceptCallBtn" type="button">Accept</button><button id="rejectCallBtn" class="secondary" type="button">Reject</button></div><button id="endCallBtn" class="secondary hidden" type="button">End Call</button></div></section>
-<section id="alerts" class="tab hidden"><div class="card"><h3>Notifications</h3><div id="notifications"></div></div></section>
+<section id="alerts" class="tab hidden"><div class="card"><h3>Notifications</h3><button id="enableBrowserNotifications" class="secondary" type="button">ဖုန်း Notification ဖွင့်ရန်</button><p id="browserNotificationStatus" class="muted" aria-live="polite">Notification ခွင့်ပြုချက်ကို ကိုယ်တိုင်ဖွင့်နိုင်ပါသည်။</p><div id="notifications"></div></div></section>
 <section id="profile" class="tab hidden"><div class="card"><h3>My Profile</h3><button onclick="$('logout').click()">Logout</button><div class="profile-head"><img id="myAvatar" class="avatar" alt="Profile photo"><div><b id="myName"></b><div id="myEmail" class="muted"></div></div></div><p id="myHandle" class="muted" style="text-align:center"></p><p id="myBio" style="text-align:center"></p><button id="editToggle" type="button" style="width:100%">Edit profile</button><div id="editFields" class="hidden"><label>Display name</label><input id="displayName" maxlength="60"><label>Username</label><input id="username" maxlength="24"><label>Bio</label><textarea id="bio" maxlength="300"></textarea><label>Profile photo</label><input id="avatarFile" type="file" accept="image/*"><button id="saveProfile">Save Profile</button></div><div class="row" id="profileStats" style="justify-content:space-around;text-align:center;background:var(--panel2);padding:12px;border-radius:12px;margin-top:14px"><div><b id="myPostCount">0</b><div class="muted">Posts</div></div><div><b id="myFollowerCount">0</b><div class="muted">Followers</div></div><div><b id="myFollowingCount">0</b><div class="muted">Following</div></div></div><p>Coins: <b id="coins">0</b></p><p id="profileMsg" class="muted"></p></div><div class="row"><button id="ownVideos">My videos</button><button id="favoriteVideos">★ Favorites</button><button id="watchHistory">◷ History</button><button id="blockedUsers">Blocked users</button></div><div id="myVideos"></div></section>
 </div></div>
 <script>
@@ -203,7 +203,7 @@ function switchTab(name,updateUrl=true,load=true){
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);}
- if(name==='alerts')loadNotifications();
+ if(name==='alerts'){loadNotifications();refreshMokiNotificationPermission();}
  if(name==='profile'){loadMyVideos();}if(name==='profile')loadProfile().catch(e=>say('profileMsg',e.message,'error'));
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
@@ -331,12 +331,35 @@ async function loadNotifications(){
  $('alertBadge').textContent=count?'('+count+')':'';
  $('notifications').innerHTML=rows.map(x=>'<div class="notice">'+(!x.read_at?'🔔 ':'')+esc(x.message)+'<div><small>'+time(x.created_at)+'</small></div></div>').join('')||'<small>Notification မရှိသေးပါ။</small>';
 }
+function showMokiBrowserNotification(row){
+ if(!row||!('Notification' in window)||Notification.permission!=='granted')return;
+ if(document.visibilityState==='visible')return;
+ try{new Notification('Moki', {body:String(row.message||'Notification အသစ်ရရှိသည်။').slice(0,180),tag:'moki-'+String(row.id||Date.now())})}catch(e){console.warn('Moki browser notification:',e)}
+}
+async function enableMokiBrowserNotifications(){
+ const status=$('browserNotificationStatus');
+ if(!('Notification' in window)){status.textContent='ဒီ Browser မှာ Notification API မရနိုင်ပါ။ iPhone တွင် Home Screen သို့ Add လုပ်ထားသော Web App ဖြင့် စမ်းပါ။';return}
+ if(!window.isSecureContext){status.textContent='HTTPS လိုအပ်ပါသည်။';return}
+ try{
+  const permission=await Notification.requestPermission();
+  status.textContent=permission==='granted'?'Browser Notification ခွင့်ပြုထားပါပြီ။ App ဖွင့်ထားပြီး နောက်ခံသို့ထားချိန်တွင် စမ်းသပ်နိုင်ပါသည်။':permission==='denied'?'Notification ကို ပိတ်ထားသည်။ Browser Settings မှ ပြန်ဖွင့်ပါ။':'ခွင့်ပြုချက် မပေးရသေးပါ။';
+ }catch(e){status.textContent='Notification ဖွင့်မရပါ: '+(e.message||e)}
+}
+$('enableBrowserNotifications').addEventListener('click',enableMokiBrowserNotifications);
+function refreshMokiNotificationPermission(){
+ const status=$('browserNotificationStatus');
+ if(!status)return;
+ if(!('Notification' in window))status.textContent='ဒီ Browser တွင် Notification API မရနိုင်ပါ။';
+ else if(Notification.permission==='granted')status.textContent='Browser Notification ခွင့်ပြုထားပါပြီ။';
+ else if(Notification.permission==='denied')status.textContent='Notification ပိတ်ထားသည်။ Browser Settings မှ ပြန်ဖွင့်ပါ။';
+}
 function subscribeMokiNotifications(uid){
  if(!uid||user?.id!==uid)return;
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
  notificationChannel=client.channel('moki-notifications-'+uid)
   .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},payload=>{
    if(user?.id!==uid)return;
+   if(payload.eventType==='INSERT')showMokiBrowserNotification(payload.new);
    void loadNotifications();
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
