@@ -202,7 +202,7 @@ function switchTab(name,updateUrl=true,load=true){
  if(!user||!load)return;
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
- if(name==='chat'){loadChatPeople();loadMokiCallHistory();}
+ if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);}
  if(name==='alerts')loadNotifications();
  if(name==='profile'){loadMyVideos();}if(name==='profile')loadProfile().catch(e=>say('profileMsg',e.message,'error'));
 }
@@ -311,7 +311,26 @@ window.addFriend=async id=>{const r=await client.from('friendships').insert({req
 async function loadFriends(){const r=await client.from('friendships').select('id,requester_id,addressee_id,status,profiles!friendships_requester_profile_fkey(username,display_name,avatar_url)').eq('addressee_id',user.id).eq('status','pending');if(r.error){$('requests').textContent=r.error.message;return}$('friendBadge').textContent=r.data.length?'('+r.data.length+')':'';$('requests').innerHTML=r.data.map(f=>'<div class="person"><div class="grow"><b>'+esc(f.profiles?.display_name||f.profiles?.username||'Member')+'</b></div><button onclick="respondFriend(\''+f.id+'\',\'accepted\')">Accept</button><button class="secondary" onclick="respondFriend(\''+f.id+'\',\'declined\')">Decline</button></div>').join('')||'<small>Request မရှိသေးပါ။</small>';
  const a=await client.from('friendships').select('requester_id,addressee_id,status').eq('status','accepted').or('requester_id.eq.'+user.id+',addressee_id.eq.'+user.id);if(a.error){$('friendList').textContent=a.error.message;return}const ids=a.data.map(x=>x.requester_id===user.id?x.addressee_id:x.requester_id);if(!ids.length){$('friendList').innerHTML='<small>သူငယ်ချင်း မရှိသေးပါ။</small>';return}const ps=await client.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);$('friendList').innerHTML=(await Promise.all((ps.data||[]).map(async p=>'<div class="person">'+await avatarHtml(p.avatar_url,p.display_name||p.username)+'<div class="grow"><b>'+esc(p.display_name||p.username)+'</b><div class="muted">@'+esc(p.username)+'</div></div><button onclick="openChat(\''+p.id+'\',\''+esc(p.display_name||p.username)+'\')">Message</button></div>')).join(''))}
 window.respondFriend=async(id,status)=>{const r=await client.from('friendships').update({status}).eq('id',id);if(r.error)alert(r.error.message);else{if(status==='accepted'){const f=await client.from('friendships').select('requester_id').eq('id',id).single();if(f.data)await notify(f.data.requester_id,'friend_accepted',null,'Friend request ကို လက်ခံလိုက်သည်။')}loadFriends()}};
-async function loadNotifications(){const r=await client.from('notifications').select('id,message,kind,created_at,read_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(40);if(r.error){$('notifications').textContent=r.error.message;return}const n=r.data||[],unread=n.filter(x=>!x.read_at).length;$('alertBadge').textContent=unread?'('+unread+')':'';$('notifications').innerHTML=n.map(x=>'<div class="notice">'+(!x.read_at?'🔔 ':'')+esc(x.message)+'<div><small>'+time(x.created_at)+'</small></div></div>').join('')||'<small>Notification မရှိသေးပါ။</small>';if(unread&&!$('alerts').classList.contains('hidden'))await client.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null)}
+async function loadNotifications(){
+ if(!user)return;
+ const uid=user.id;
+ const r=await client.from('notifications').select('id,message,kind,created_at,read_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(40);
+ if(user?.id!==uid)return;
+ if(r.error){$('notifications').textContent=r.error.message;return}
+ const rows=r.data||[];
+ const visible=!$('alerts').classList.contains('hidden');
+ const unread=rows.filter(x=>!x.read_at);
+ if(visible&&unread.length){
+  const ids=unread.map(x=>x.id);
+  const now=new Date().toISOString();
+  const marked=await client.from('notifications').update({read_at:now}).eq('user_id',uid).in('id',ids).is('read_at',null);
+  if(user?.id!==uid)return;
+  if(!marked.error)for(const row of rows)if(ids.includes(row.id))row.read_at=now;
+ }
+ const count=rows.filter(x=>!x.read_at).length;
+ $('alertBadge').textContent=count?'('+count+')':'';
+ $('notifications').innerHTML=rows.map(x=>'<div class="notice">'+(!x.read_at?'🔔 ':'')+esc(x.message)+'<div><small>'+time(x.created_at)+'</small></div></div>').join('')||'<small>Notification မရှိသေးပါ။</small>';
+}
 function subscribeMokiNotifications(uid){
  if(!uid||user?.id!==uid)return;
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
@@ -763,7 +782,12 @@ async function loadMessages(){
  }).join('')||'<small>Start a conversation</small>';
  if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}filterMokiMessages();
  for(const node of el.querySelectorAll('.moki-chat-attachment[data-path]')){if(node.dataset.loaded)continue;node.dataset.loaded='1';const url=await resolveMokiChatMediaUrl(node.dataset.path);if(!node.isConnected)continue;if(!url){node.textContent='ဖိုင်ကို ဖတ်မရပါ။ ခွင့်ပြုချက် သို့မဟုတ် Friendship ကို စစ်ဆေးပါ။';continue;}const mime=node.dataset.mime||'',name=node.dataset.name||'Attachment',caption=node.dataset.caption||'';let preview='';if(mime.startsWith('image/'))preview='<img src="'+esc(url)+'" alt="'+esc(name)+'" loading="lazy" style="display:block;max-width:100%;max-height:320px;border-radius:8px">';else if(mime.startsWith('video/'))preview='<video src="'+esc(url)+'" controls playsinline preload="metadata" style="display:block;width:100%;max-height:320px;border-radius:8px"></video>';else if(mime.startsWith('audio/'))preview='<audio src="'+esc(url)+'" controls preload="metadata" style="display:block;width:100%;max-width:320px"></audio>';else preview='<a href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(name)+'">⬇ '+esc(name)+' · Download</a>';node.innerHTML=preview+(caption?'<div style="margin-top:6px;white-space:pre-wrap">'+esc(caption)+'</div>':'');}
- if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
+ if(!document.hidden&&!$('chat').classList.contains('hidden')){
+  const marked=await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null);
+  if(user?.id!==uid||activeChat!==peer)return;
+  if(marked.error)console.warn('Moki mark messages read:',marked.error);
+  await updateChatBadge(uid);
+ }
 }
 
 $('chatMessages').addEventListener('click',async event=>{
