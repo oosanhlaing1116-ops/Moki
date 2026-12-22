@@ -29,7 +29,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <button id="suspendedLogout" style="width:100%;margin-top:8px">Logout</button>
 </section>
 <div id="app" class="hidden">
-<nav class="tabs"><button data-tab="feed" class="active"><b>⌂</b>Home</button><button data-tab="search"><b>⌕</b>Search</button><button data-tab="upload"><b>＋</b>Upload</button><button data-tab="chat"><b>✉</b>Inbox</button><button data-tab="profile"><b>♙</b>Profile</button></nav>
+<nav class="tabs"><button data-tab="feed" class="active"><b>⌂</b>Home</button><button data-tab="search"><b>⌕</b>Search</button><button data-tab="upload"><b>＋</b>Upload</button><button data-tab="chat"><b>✉</b>Inbox <span id="chatBadge" class="badge hidden"></span></button><button data-tab="profile"><b>♙</b>Profile</button></nav>
 <section id="feed" class="tab">
 <div id="feedbar"><button id="following">Following</button><button id="foryou" class="active">For You</button><button id="soundToggle" aria-pressed="false" title="ဗီဒီယိုအသံ ဖွင့်/ပိတ်">🔇 အသံပိတ်</button></div><div id="posts"><div class="card">Loading…</div></div></section><section id="upload" class="tab hidden"><div class="card"><h3>Create post</h3><p class="muted">ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံ မျှဝေပါ · ဗီဒီယို 350MB / ဓာတ်ပုံ 10MB အထိ</p><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><label>Record video<input id="recordVideo" type="file" accept="video/*" capture="environment"></label><video id="previewVideo" controls playsinline style="width:100%;max-height:320px" hidden></video><img id="previewImage" alt="Photo preview" style="width:100%;max-height:320px;object-fit:contain;border-radius:12px" hidden><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
 </section><section id="search" class="tab hidden"><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div><button onclick="switchTab('friends')">Friends <span id="friendBadge"></span></button></section><section id="friends" class="tab hidden"><div class="card"><h3>Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
@@ -41,7 +41,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null;
+let notificationChannel=null,chatChannel=null;
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=350*1024*1024;
@@ -106,6 +106,7 @@ async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
+  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
   $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
@@ -116,6 +117,7 @@ async function start(u){
   return;
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
+ if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
@@ -140,6 +142,8 @@ async function start(u){
   await loadFriends();
   await loadNotifications();
   subscribeMokiNotifications(u.id);
+  subscribeMokiChat(u.id);
+  await updateChatBadge(u.id);
   authReady=true;
  }catch(e){
   console.error('Moki startup error:',e);
@@ -313,6 +317,37 @@ function subscribeMokiNotifications(uid){
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
 }
+function stopMokiChat(){if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}}
+async function updateChatBadge(uid){
+ if(!uid||user?.id!==uid)return;
+ const r=await client.from('messages').select('id',{count:'exact',head:true}).eq('receiver_id',uid).is('read_at',null);
+ if(user?.id!==uid)return;
+ const badge=$('chatBadge');
+ if(!badge)return;
+ const count=r.error?0:(r.count||0);
+ badge.textContent=count>99?'99+':String(count);
+ badge.classList.toggle('hidden',count===0);
+}
+function subscribeMokiChat(uid){
+ if(!uid||user?.id!==uid)return;
+ stopMokiChat();
+ chatChannel=client.channel('moki-chat-'+uid)
+  .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'sender_id=eq.'+uid},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||payload.old||{};
+   const peer=row.sender_id===uid?row.receiver_id:row.sender_id;
+   if(activeChat===peer&&!$('chat').classList.contains('hidden'))void loadMessages();
+   void updateChatBadge(uid);
+  })
+  .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'receiver_id=eq.'+uid},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||payload.old||{};
+   const peer=row.sender_id===uid?row.receiver_id:row.sender_id;
+   if(activeChat===peer&&!$('chat').classList.contains('hidden'))void loadMessages();
+   void updateChatBadge(uid);
+  })
+  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki chat realtime:',status)});
+}
 async function loadChatPeople(){
  if(!user)return;const uid=user.id;
  const a=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid);
@@ -336,7 +371,7 @@ async function loadMessages(){
  if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}
  if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
 }
-setInterval(async()=>{if(chatBusy||!user||!activeChat||document.hidden||$('chat').classList.contains('hidden'))return;chatBusy=true;try{await loadMessages()}finally{chatBusy=false}},5000);
+
 $('sendForm').onsubmit=async e=>{e.preventDefault();const content=$('messageText').value.trim(),peer=activeChat,uid=user?.id,b=$('sendForm').querySelector('button');if(!content||!peer||!uid||b.disabled)return;b.disabled=true;try{const r=await client.from('messages').insert({sender_id:uid,receiver_id:peer,content});if(r.error)throw r.error;if(user?.id===uid&&activeChat===peer){if($('messageText').value.trim()===content)$('messageText').value='';await loadMessages();$('chatMessages').scrollTop=$('chatMessages').scrollHeight}if(user?.id===uid)await notify(peer,'message',null,'Message အသစ်ရောက်ရှိနေသည်။')}catch(err){alert(err.message)}finally{b.disabled=false}};
 $('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=path}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
 // Keep Supabase auth callbacks synchronous. Starting profile/feed queries inside
