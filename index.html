@@ -226,7 +226,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <p id="mokiLiveStatus">Live လွှင့်ရန် သို့မဟုတ် Live ကြည့်ရန် ရွေးပါ။</p>
   <input id="mokiLiveTitle" maxlength="120" placeholder="LIVE ခေါင်းစဉ်">
   <button id="mokiStartLive" type="button">Go LIVE</button>
-  <button id="mokiStopLive" type="button" hidden>End LIVE</button><div id="mokiLiveHostControls" hidden><button id="mokiLiveMic" type="button" aria-pressed="false">Mute mic</button><button id="mokiLiveCam" type="button" aria-pressed="false">Pause video</button><span id="mokiLiveElapsed">00:00</span></div>
+  <button id="mokiStopLive" type="button" hidden>End LIVE</button><div id="mokiLiveHostControls" hidden><button id="mokiLiveMic" type="button" aria-pressed="false">Mute mic</button><button id="mokiLiveCam" type="button" aria-pressed="false">Pause video</button><button id="mokiLiveCommentsToggle" type="button" aria-pressed="false">Pause comments</button><button id="mokiLiveClearChat" type="button">Clear chat</button><span id="mokiLiveElapsed">00:00</span></div>
   <video id="mokiLiveHostVideo" autoplay muted playsinline hidden></video>
   <div id="mokiLiveList"><button id="mokiRefreshLives" type="button">Refresh LIVE list</button><p>LIVE များကို ရှာဖွေနေသည်…</p></div>
   <video id="mokiLiveViewerVideo" autoplay playsinline controls hidden></video>
@@ -1543,6 +1543,7 @@ function mokiStopLiveProcessedStream(){
 let mokiLiveStartedAt=0,mokiLiveClock=null;
 function mokiLiveControls(active){clearInterval(mokiLiveClock);mokiLiveClock=null;$('mokiLiveHostControls').hidden=!active;for(const [id,label] of [['mokiLiveMic','Mute mic'],['mokiLiveCam','Pause video']]){$(id).textContent=label;$(id).setAttribute('aria-pressed','false')}$('mokiLiveElapsed').textContent='00:00';if(active){mokiLiveStartedAt=Date.now();mokiLiveClock=setInterval(()=>{const t=Math.floor((Date.now()-mokiLiveStartedAt)/1000);$('mokiLiveElapsed').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},1000)}}
 function mokiLiveScreenActive(uid){return user?.id===uid&&!$('upload').classList.contains('hidden')&&$('mokiCameraStudio').dataset.mode==='live'}
+let mokiLiveCommentsPaused=false;const mokiLiveCommentTimes=new Map();
 async function mokiLiveStartHost(){
  if(mokiLiveStreamId||mokiLiveViewerStreamId||$('mokiStartLive').disabled)return;
  if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
@@ -1557,7 +1558,7 @@ async function mokiLiveStartHost(){
   if(!mokiLiveScreenActive(uid)){await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',created.data.id).eq('host_id',uid);return;}
   mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCreateLiveProcessedStream();
   $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
-  $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;mokiLiveControls(true);
+  $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;mokiLiveControls(true);mokiLiveCommentsPaused=false;mokiLiveCommentTimes.clear();$('mokiLiveCommentsToggle').textContent='Pause comments';$('mokiLiveCommentsToggle').setAttribute('aria-pressed','false');
   mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='Viewers: 0';
   const channel=client.channel('moki-live-host-'+mokiLiveStreamId)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new));
@@ -1567,7 +1568,7 @@ async function mokiLiveStartHost(){
   if(mokiLiveChannel){const channel=mokiLiveChannel;mokiLiveChannel=null;void client.removeChannel(channel).catch(()=>{})}
   for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();mokiStopLiveProcessedStream();
   if(mokiLiveStreamId)await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',mokiLiveStreamId).eq('host_id',user.id);
-  mokiLiveStreamId=null;mokiLiveControls(false);$('mokiLiveChatLog').replaceChildren();mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
+  mokiLiveStreamId=null;mokiLiveCommentTimes.clear();mokiLiveCommentsPaused=false;mokiLiveControls(false);$('mokiLiveChatLog').replaceChildren();mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
   $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;$('mokiLiveViewerCount').textContent='Viewers: 0';stopMokiCamera();
   mokiLiveStatus('LIVE စတင်မရပါ: '+e.message)
  }finally{$('mokiStartLive').disabled=false}
@@ -1575,7 +1576,7 @@ async function mokiLiveStartHost(){
 function mokiLiveChatLine(label,message){const line=document.createElement('p');line.textContent=label+': '+message;$('mokiLiveChatLog').append(line);while($('mokiLiveChatLog').children.length>200)$('mokiLiveChatLog').firstElementChild.remove();$('mokiLiveChatLog').scrollTop=$('mokiLiveChatLog').scrollHeight}
 const mokiLivePendingPeers=new Map();
 const mokiLiveHostTimers=new Map();
-function mokiLiveDropPeer(viewer,pc){if(mokiLiveHostPeers.get(viewer)!==pc)return;clearTimeout(mokiLiveHostTimers.get(viewer));mokiLiveHostTimers.delete(viewer);mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);pc.close();mokiLiveCount()}
+function mokiLiveDropPeer(viewer,pc){if(mokiLiveHostPeers.get(viewer)!==pc)return;clearTimeout(mokiLiveHostTimers.get(viewer));mokiLiveHostTimers.delete(viewer);mokiLiveHostPeers.delete(viewer);mokiLiveCommentTimes.delete(viewer);mokiLiveIceQueues.delete(viewer);pc.close();mokiLiveCount()}
 function mokiLiveHostTimeout(viewer,pc,ms){clearTimeout(mokiLiveHostTimers.get(viewer));mokiLiveHostTimers.set(viewer,setTimeout(()=>{if(pc.connectionState!=='connected')mokiLiveDropPeer(viewer,pc)},ms))}
 function mokiLiveCount(){ $('mokiLiveViewerCount').textContent='Viewers: '+[...mokiLiveHostPeers.values()].filter(p=>p.connectionState==='connected').length; }
 async function mokiLiveHostSignal(row){
@@ -1583,7 +1584,8 @@ async function mokiLiveHostSignal(row){
  const viewer=row.sender_id,stream=mokiLiveStreamId;let joiningPc=null,token=null;
  try{
   if(row.signal_type==='comment'||row.signal_type==='reaction'){
-   if(mokiLiveHostPeers.get(viewer)?.connectionState!=='connected')return;
+   if(mokiLiveCommentsPaused||mokiLiveHostPeers.get(viewer)?.connectionState!=='connected')return;
+   const now=Date.now();if(now-(mokiLiveCommentTimes.get(viewer)||0)<1000)return;mokiLiveCommentTimes.set(viewer,now);
    const message=String(row.payload?.message||'').slice(0,300);if(!message.trim())return; mokiLiveChatLine('Viewer',message);
    for(const id of mokiLiveHostPeers.keys())if(id!==viewer&&mokiLiveHostPeers.get(id)?.connectionState==='connected')void mokiLiveSend(mokiLiveStreamId,id,row.signal_type,{message}).catch(()=>{});
    return;
@@ -1706,6 +1708,8 @@ document.querySelectorAll('[data-bottom-mode]').forEach(b=>b.onclick=()=>{
 });
 $('mokiStartLive').onclick=()=>void mokiLiveStartHost();
 $('mokiStopLive').onclick=()=>void mokiLiveStopHost();
+$('mokiLiveCommentsToggle').onclick=()=>{if(!mokiLiveStreamId)return;mokiLiveCommentsPaused=!mokiLiveCommentsPaused;$('mokiLiveCommentsToggle').textContent=mokiLiveCommentsPaused?'Resume comments':'Pause comments';$('mokiLiveCommentsToggle').setAttribute('aria-pressed',String(mokiLiveCommentsPaused));};
+$('mokiLiveClearChat').onclick=()=>{if(mokiLiveStreamId)$('mokiLiveChatLog').replaceChildren()};
 for(const [id,kind,on,off] of [['mokiLiveMic','audio','Mute mic','Unmute mic'],['mokiLiveCam','video','Pause video','Resume video']]){$(id).onclick=()=>{if(!mokiLiveStreamId||!mokiLiveHostStream)return;const tracks=mokiLiveHostStream.getTracks().filter(t=>t.kind===kind);if(!tracks.length)return;const enabled=!tracks[0].enabled;tracks.forEach(t=>t.enabled=enabled);$(id).textContent=enabled?on:off;$(id).setAttribute('aria-pressed',String(!enabled))}}
 $('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
 $('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
