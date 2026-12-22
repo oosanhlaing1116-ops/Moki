@@ -407,6 +407,14 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
     <h4 style="margin:0 0 8px">Creator payout audit history · latest 100</h4>
     <button id="mokiPayoutAuditRefresh" type="button" style="width:100%">Refresh audit history</button>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,160px);gap:8px;margin:10px 0">
+     <input id="mokiPayoutAuditSearch" type="search" aria-label="Search payout audit events" placeholder="Search request ID, event, actor or reason" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px">
+     <select id="mokiPayoutAuditType" aria-label="Filter audit event type" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#111"><option value="all">All events</option></select>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
+     <small id="mokiPayoutAuditCount" style="color:#666;flex:1">Latest 100 events</small>
+     <button id="mokiPayoutAuditExport" type="button" style="padding:9px 12px;border:1px solid #111;border-radius:8px;background:#fff;color:#111">Export visible CSV</button>
+    </div>
     <div id="mokiPayoutAuditHistory" style="margin-top:10px;font-size:12px">Audit events are recorded automatically.</div>
    </div>
   </div>
@@ -1061,28 +1069,68 @@ async function loadMokiAdminPayoutQueue(){
  }catch(e){if(user?.id===uid){$('mokiPayoutAdminPanel').classList.add('hidden');host.textContent='Admin access is not available for this account.'}}
 }
 $('mokiPayoutAuditRefresh').onclick=()=>void loadMokiPayoutAuditHistory();
+let mokiPayoutAuditRows=[];
+function mokiAuditCsvCell(value){
+ let text=String(value??'');
+ if(/^[=+@\\-\\t\\r]/.test(text))text="'"+text;
+ return '"'+text.replace(/"/g,'""')+'"';
+}
+function renderMokiPayoutAuditHistory(){
+ const host=$('mokiPayoutAuditHistory'),search=$('mokiPayoutAuditSearch'),type=$('mokiPayoutAuditType');
+ if(!host||!search||!type)return;
+ const query=search.value.trim().toLowerCase(),selected=type.value;
+ const rows=mokiPayoutAuditRows.filter(event=>{
+  const eventType=String(event.event_type||'unknown').toLowerCase();
+  const haystack=[event.payout_request_id,event.event_type,event.actor_role,event.old_payout_status,event.new_payout_status,event.old_transfer_state,event.new_transfer_state,event.provider_instruction_id,event.provider_reference,event.rejection_reason].filter(Boolean).join(' ').toLowerCase();
+  return (selected==='all'||eventType===selected)&&(!query||haystack.includes(query));
+ });
+ $('mokiPayoutAuditCount').textContent='Showing '+rows.length+' of '+mokiPayoutAuditRows.length+' loaded events · latest 100';
+ host.replaceChildren();
+ if(!rows.length){host.textContent=mokiPayoutAuditRows.length?'No audit events match these filters.':'No payout audit events yet. New payout requests and subsequent status changes will be recorded here.';return}
+ rows.forEach(event=>{
+  const item=document.createElement('div');item.style.cssText='padding:9px 0;border-bottom:1px solid #eee';
+  const heading=document.createElement('strong');
+  heading.textContent=String(event.event_type||'payout_event').replaceAll('_',' ').toUpperCase()+' · '+new Date(event.created_at).toLocaleString('en-MY');
+  const detail=document.createElement('div');
+  detail.textContent='Request '+String(event.payout_request_id||'').slice(0,8)+
+   (event.old_payout_status||event.new_payout_status?' · Status: '+String(event.old_payout_status||'—')+' → '+String(event.new_payout_status||'—'):'')+
+   (event.old_transfer_state||event.new_transfer_state?' · CHIP: '+String(event.old_transfer_state||'—')+' → '+String(event.new_transfer_state||'—'):'')+
+   (event.provider_instruction_id?' · Instruction: '+event.provider_instruction_id:'')+
+   (event.actor_role?' · Actor: '+event.actor_role:'')+
+   (event.rejection_reason?' · Reason: '+event.rejection_reason:'');
+  item.append(heading,detail);host.append(item);
+ });
+}
+$('mokiPayoutAuditSearch').addEventListener('input',renderMokiPayoutAuditHistory);
+$('mokiPayoutAuditType').addEventListener('change',renderMokiPayoutAuditHistory);
+$('mokiPayoutAuditExport').onclick=()=>{
+ const search=$('mokiPayoutAuditSearch').value.trim().toLowerCase(),type=$('mokiPayoutAuditType').value;
+ const rows=mokiPayoutAuditRows.filter(event=>{
+  const eventType=String(event.event_type||'unknown').toLowerCase();
+  const haystack=[event.payout_request_id,event.event_type,event.actor_role,event.old_payout_status,event.new_payout_status,event.old_transfer_state,event.new_transfer_state,event.provider_instruction_id,event.provider_reference,event.rejection_reason].filter(Boolean).join(' ').toLowerCase();
+  return (type==='all'||eventType===type)&&(!search||haystack.includes(search));
+ });
+ if(!rows.length){$('mokiPayoutAuditCount').textContent='No visible events to export.';return}
+ const columns=['created_at','payout_request_id','event_type','actor_role','old_payout_status','new_payout_status','old_transfer_state','new_transfer_state','provider_instruction_id','provider_reference','rejection_reason'];
+ const csv=[columns.join(','),...rows.map(event=>columns.map(key=>mokiAuditCsvCell(event[key])).join(','))].join('\\r\\n');
+ const blob=new Blob(['\\ufeff',csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='moki-payout-audit-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+};
 async function loadMokiPayoutAuditHistory(){
  const uid=user?.id,host=$('mokiPayoutAuditHistory');if(!uid||!host)return;
  host.textContent='Loading payout audit history…';
  try{
   const {data,error}=await client.rpc('moki_admin_list_creator_payout_audit',{p_limit:100,p_request_id:null});
   if(error)throw error;if(user?.id!==uid)return;
-  const rows=Array.isArray(data)?data:[];
-  host.replaceChildren();
-  if(!rows.length){host.textContent='No payout audit events yet. New payout requests and subsequent status changes will be recorded here.';return}
-  rows.forEach(event=>{
-   const item=document.createElement('div');item.style.cssText='padding:9px 0;border-bottom:1px solid #eee';
-   const heading=document.createElement('strong');
-   heading.textContent=String(event.event_type||'payout_event').replaceAll('_',' ').toUpperCase()+' · '+new Date(event.created_at).toLocaleString('en-MY');
-   const detail=document.createElement('div');
-   detail.textContent='Request '+String(event.payout_request_id||'').slice(0,8)+
-    (event.old_payout_status||event.new_payout_status?' · Status: '+String(event.old_payout_status||'—')+' → '+String(event.new_payout_status||'—'):'')+
-    (event.old_transfer_state||event.new_transfer_state?' · CHIP: '+String(event.old_transfer_state||'—')+' → '+String(event.new_transfer_state||'—'):'')+
-    (event.provider_instruction_id?' · Instruction: '+event.provider_instruction_id:'')+
-    (event.actor_role?' · Actor: '+event.actor_role:'')+
-    (event.rejection_reason?' · Reason: '+event.rejection_reason:'');
-   item.append(heading,detail);host.append(item);
+  mokiPayoutAuditRows=Array.isArray(data)?data:[];
+  const type=$('mokiPayoutAuditType'),current=type.value;
+  type.replaceChildren();
+  const all=document.createElement('option');all.value='all';all.textContent='All events';type.append(all);
+  [...new Set(mokiPayoutAuditRows.map(event=>String(event.event_type||'unknown').toLowerCase()))].sort().forEach(value=>{
+   const option=document.createElement('option');option.value=value;option.textContent=value.replaceAll('_',' ');type.append(option);
   });
+  type.value=[...type.options].some(option=>option.value===current)?current:'all';
+  renderMokiPayoutAuditHistory();
  }catch(e){if(user?.id===uid)host.textContent='Unable to load payout audit history: '+(e.message||'Unknown error')}
 }
 async function approveMokiStagingPayout(id){
