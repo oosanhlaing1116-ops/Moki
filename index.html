@@ -55,7 +55,6 @@ async function refreshMokiAfterReconnect(){
   jobs.push(loadChatPeople(),loadMokiGroups(),loadMokiCallHistory(),updateChatBadge(uid));
   if(activeChat)jobs.push(loadMessages());
  }
- if(tab==='alerts')jobs.push(loadNotifications());
  await Promise.allSettled(jobs);
 }
 function updateMokiNetworkStatus(isOnline,restored=false){
