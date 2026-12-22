@@ -1145,7 +1145,32 @@ $('sendForm').onsubmit=async e=>{
   $('chatUploadStatus').textContent=err.message;
  }finally{b.disabled=false}
 };
-$('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=path}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
+$('saveProfile').onclick=async()=>{
+ say('profileMsg','Saving…');
+ let uploadedAvatarPath=null;
+ try{
+  let avatar_url=profile.avatar_url;
+  const file=$('avatarFile').files[0];
+  if(file){
+   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('JPG, PNG သို့မဟုတ် WEBP ဓာတ်ပုံသာ အသုံးပြုနိုင်ပါတယ်။');
+   if(file.size<=0||file.size>10*1024*1024)throw Error('Profile photo သည် 0MB ထက်ကြီးပြီး 10MB အောက် ဖြစ်ရပါမည်။');
+   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'avatar';
+   uploadedAvatarPath=user.id+'/avatar-'+crypto.randomUUID()+'-'+safeName;
+   const up=await client.storage.from('moki-media').upload(uploadedAvatarPath,file,{cacheControl:'3600',upsert:false,contentType:file.type});
+   if(up.error)throw up.error;
+   avatar_url=uploadedAvatarPath;
+  }
+  const username=$('username').value.trim().toLowerCase();
+  if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');
+  const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);
+  if(r.error)throw r.error;
+  uploadedAvatarPath=null;
+  await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success');
+ }catch(e){
+  if(uploadedAvatarPath){const cleanup=await client.storage.from('moki-media').remove([uploadedAvatarPath]);if(cleanup.error)console.error('Orphan avatar cleanup failed:',cleanup.error)}
+  say('profileMsg',e.message,'error');
+ }
+};
 // Keep Supabase auth callbacks synchronous. Starting profile/feed queries inside
 // onAuthStateChange can deadlock Supabase's auth lock and leave Login stuck.
 let authRevision=0;
