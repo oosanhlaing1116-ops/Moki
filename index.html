@@ -478,11 +478,12 @@ async function start(u){
  }
 }
 async function loadProfile(){
- const r=await client.from('profiles').select('*').eq('id',user.id).single();if(r.error)throw r.error;profile=r.data;
+ const uid=user?.id;if(!uid)return;
+ const r=await client.from('profiles').select('*').eq('id',uid).single();if(r.error)throw r.error;profile=r.data;
  $('myAvatar').src=await resolveMokiMediaUrl(profile.avatar_url)||'';$('myName').textContent=profile.display_name||profile.username||'Moki member';$('myEmail').textContent=user.email||'';
  $('myHandle').textContent='@'+(profile.username||'');$('myBio').textContent=profile.bio||'';$('displayName').value=profile.display_name||'';$('username').value=profile.username||'';$('bio').value=profile.bio||'';$('coins').textContent=profile.coins??0;
  // Statistics are optional: never block sign-in or app startup if a count query is denied.
- const stats=await Promise.allSettled([client.from('posts').select('id',{count:'exact',head:true}).eq('user_id',user.id),client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',user.id),client.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',user.id)]);
+ const stats=await Promise.allSettled([client.from('posts').select('id',{count:'exact',head:true}).eq('user_id',uid),client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',uid),client.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',uid)]);
  const ids=['myPostCount','myFollowerCount','myFollowingCount'];
  stats.forEach((result,i)=>{const el=$(ids[i]);if(el)el.textContent=result.status==='fulfilled'&&!result.value.error?(result.value.count??0):'—'});
  const ownPosts=await client.from('posts').select('id').eq('user_id',user.id).limit(1000);
