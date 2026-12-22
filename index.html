@@ -350,6 +350,9 @@ function subscribeMokiChat(uid){
    if(activeChat===peer&&!$('chat').classList.contains('hidden'))void loadMessages();
    void updateChatBadge(uid);
   })
+  .on('postgres_changes',{event:'*',schema:'public',table:'moki_message_reactions'},payload=>{
+   if(user?.id===uid&&activeChat&&!$('chat').classList.contains('hidden'))void loadMessages();
+  })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki chat realtime:',status)});
 }
 
@@ -582,12 +585,48 @@ async function loadMessages(){
  const r=await client.from('messages').select('*').or('and(sender_id.eq.'+uid+',receiver_id.eq.'+peer+'),and(sender_id.eq.'+peer+',receiver_id.eq.'+uid+')').order('created_at',{ascending:false}).limit(100);
  if(user?.id!==uid||activeChat!==peer||rev!==chatRevision)return;
  const el=$('chatMessages');if(r.error){el.textContent=r.error.message;return}
- const html=(r.data||[]).reverse().map(m=>'<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div>'+(m.sender_id===uid?'<button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>').join('')||'<small>Start a conversation</small>';
+ const rows=(r.data||[]).reverse();
+ const ids=rows.map(m=>m.id);
+ let reactionRows=[];
+ if(ids.length){
+  const reactions=await client.from('moki_message_reactions').select('message_id,user_id,emoji').in('message_id',ids);
+  if(user?.id!==uid||activeChat!==peer||rev!==chatRevision)return;
+  if(!reactions.error)reactionRows=reactions.data||[];
+ }
+ const byMessage=new Map();
+ for(const reaction of reactionRows){if(!byMessage.has(reaction.message_id))byMessage.set(reaction.message_id,[]);byMessage.get(reaction.message_id).push(reaction)}
+ const emojis=['❤️','😂','😮','😢','👍'];
+ const html=rows.map(m=>{
+  const reactions=byMessage.get(m.id)||[];
+  const grouped=emojis.map(emoji=>{const matching=reactions.filter(x=>x.emoji===emoji);return matching.length?'<button type="button" class="secondary moki-reaction'+(matching.some(x=>x.user_id===uid)?' selected':'')+'" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" style="padding:3px 7px;margin:4px 3px 0 0;font-size:12px">'+emoji+' '+matching.length+'</button>':''}).join('');
+  const picker='<div class="moki-reaction-picker" style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px">'+emojis.map(emoji=>'<button type="button" class="secondary moki-add-reaction" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'" style="padding:2px 5px;font-size:12px">'+emoji+'</button>').join('')+'</div>';
+  return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div><div class="moki-reactions">'+grouped+'</div>'+picker+(m.sender_id===uid?'<button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>';
+ }).join('')||'<small>Start a conversation</small>';
  if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}
  if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
 }
 
 $('chatMessages').addEventListener('click',async event=>{
+ const reactionButton=event.target.closest('.moki-add-reaction,.moki-reaction');
+ if(reactionButton&&!reactionButton.disabled){
+  const messageId=reactionButton.dataset.messageId,emoji=reactionButton.dataset.emoji,uid=user?.id;
+  if(!uid||!messageId||!['❤️','😂','😮','😢','👍'].includes(emoji))return;
+  reactionButton.disabled=true;
+  try{
+   const existing=await client.from('moki_message_reactions').select('emoji').eq('message_id',messageId).eq('user_id',uid).maybeSingle();
+   if(existing.error)throw existing.error;
+   if(existing.data){
+    const removed=await client.from('moki_message_reactions').delete().eq('message_id',messageId).eq('user_id',uid);
+    if(removed.error)throw removed.error;
+   }
+   if(!existing.data||existing.data.emoji!==emoji){
+    const added=await client.from('moki_message_reactions').insert({message_id:messageId,user_id:uid,emoji});
+    if(added.error)throw added.error;
+   }
+   if(user?.id===uid)await loadMessages();
+  }catch(error){alert('Reaction မထည့်နိုင်ပါ: '+error.message);reactionButton.disabled=false}
+  return;
+ }
  const button=event.target.closest('.moki-delete-message');
  if(!button||button.disabled)return;
  const messageId=button.dataset.messageId,uid=user?.id,peer=activeChat;
