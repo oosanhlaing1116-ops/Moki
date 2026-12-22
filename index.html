@@ -83,7 +83,7 @@ async function resolveMokiMediaUrl(value){
    path=match[2].split('/').map(part=>decodeURIComponent(part)).join('/');
   }else path=path.replace(/^\/+/, '');
  }catch(error){if(/^https?:\/\//i.test(path))return value}
- if(bucket!=='moki-media')return value;
+ if(!['moki-media','videos'].includes(bucket))return value;
  const key=bucket+':'+path,cached=signedMediaCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.url;
  const {data,error}=await client.storage.from(bucket).createSignedUrl(path,3600);
