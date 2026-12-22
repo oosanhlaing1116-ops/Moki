@@ -21,6 +21,8 @@ Configure the production CHIP Collect success callback URL as:
 
 The callback verifies CHIP's RSA signature against the production public key, fetches the purchase directly from CHIP, requires `is_test=false`, checks the production Brand ID, MYR currency and exact purchase amount, then posts the balanced Moki ledger and credits the Paid Coin wallet idempotently.
 
+The authenticated `moki-chip-collect-live-status` Edge Function also re-fetches the CHIP purchase after redirect. A browser success URL by itself never credits coins. Webhook and return-status settlement use the same idempotent database settlement function.
+
 ## Required Moki approvals
 
 Production checkout remains blocked until all of these are true in the Moki Payment Readiness record:
@@ -32,6 +34,10 @@ Production checkout remains blocked until all of these are true in the Moki Paym
 - Live payments are explicitly enabled by an authorized admin.
 
 The commission policy must also be configured and approved. Coin purchase and LIVE gift rates must be below 100%. Video Gift and Creator Payout fee rates must remain 0 until their own settlement flows are implemented.
+
+## Owner onboarding note
+
+The owner has stated they are a Myanmar citizen living in Malaysia. Do not assume Malaysian citizenship or an existing Malaysian company. Confirm CHIP's accepted legal-entity and KYC route for this ownership/residency situation before applying.
 
 ## Catalog setup
 
@@ -47,7 +53,7 @@ The production package catalog starts empty intentionally. Sandbox package price
 
 ## Important separation
 
-- Existing `moki-chip-collect-checkout` and `moki-chip-collect-webhook` remain sandbox-only and credit only Test Coins.
+- Existing `moki-chip-collect-checkout` and `moki-chip-collect-webhook` remain sandbox-only and credit only Test Coins. The production checkout reads `MOKI_LIVE_PAYMENT_RETURN_URL`; the sandbox continues to read `MOKI_PAYMENT_RETURN_URL`.
 - New `moki-chip-collect-live-checkout` and `moki-chip-collect-live-webhook` handle production purchases and the separate Paid Coin Wallet.
 - Paid LIVE Gifts use a separate double-entry MYR ledger and do not write to Test Diamond or Test Gift tables.
 - Creator MYR earnings are credited to the creator ledger account. CHIP Send payout settlement uses a separate payout-clearing account, not Platform Commission revenue.
