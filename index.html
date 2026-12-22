@@ -1417,11 +1417,24 @@ async function loadMokiPaidCoinStore(){
  }catch(e){if(user?.id===uid)host.textContent='Paid coin store could not load: '+(e.message||'Please retry')}
 }
 $('mokiPaidCoinRefresh').onclick=()=>void loadMokiPaidCoinStore();
-const paidReturn=new URL(location.href);
-if(paidReturn.searchParams.get('moki_checkout')==='chip_live_success'){
- $('mokiPaidCoinStatus').textContent='CHIP payment return received. Verifying the server-confirmed wallet credit…';
- void loadMokiPaidCoinStore();
+async function verifyMokiPaidCoinReturn(){
+ const paidReturn=new URL(location.href),intentId=paidReturn.searchParams.get('intent_id');
+ if(paidReturn.searchParams.get('moki_checkout')!=='chip_live_success')return;
+ $('mokiPaidCoinStatus').textContent='CHIP payment return received. Checking provider settlement securely…';
+ if(!intentId){$('mokiPaidCoinStatus').textContent='Payment return is missing its purchase reference. Contact Moki Support; no client-side coin credit was made.';return}
+ try{
+  const {data,error}=await client.functions.invoke('moki-chip-collect-live-status',{body:{intent_id:intentId}});
+  if(error)throw error;
+  if(data?.paid&&data?.credited){
+   $('mokiPaidCoinStatus').textContent='Payment verified by CHIP. '+Number(data.coins||0).toLocaleString('en-MY')+' paid coins credited.';
+   await loadMokiPaidCoinStore();
+  }else{
+   $('mokiPaidCoinStatus').textContent='CHIP has not confirmed settlement yet ('+String(data?.status||'pending')+'). Refresh shortly; coins are added only after provider verification.';
+  }
+ }catch(e){$('mokiPaidCoinStatus').textContent='Payment is awaiting secure provider verification. Refresh shortly; no coins are credited from the return page.'}
 }
+const paidReturn=new URL(location.href);
+if(paidReturn.searchParams.get('moki_checkout')==='chip_live_success')void verifyMokiPaidCoinReturn();
 if(paidReturn.searchParams.get('moki_checkout')==='chip_live_failure'){
  $('mokiPaidCoinStatus').textContent='Payment was not confirmed. No paid coins were added.';
 }
