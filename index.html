@@ -117,6 +117,18 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 #uploadLegacy{display:none!important}
 
 #cameraStage.camera-grid:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 33%,#fff6 33.2%,transparent 33.5%,transparent 66%,#fff6 66.2%,transparent 66.5%),linear-gradient(0deg,transparent 33%,#fff6 33.2%,transparent 33.5%,transparent 66%,#fff6 66.2%,transparent 66.5%)}
+
+#cameraEffectPanel,#cameraSoundPanel{position:relative;z-index:8;margin:6px 14px;padding:12px;background:#171717;border:1px solid #555;border-radius:16px;color:#fff}
+.camera-panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.camera-panel-title button,#cameraSoundPanel button{background:#333;color:#fff;border-radius:18px;padding:7px 12px}
+#cameraFilterChoices,#cameraEffectChoices{display:flex;gap:8px;overflow-x:auto;padding:5px 0}
+#cameraFilterChoices button,#cameraEffectChoices button{white-space:nowrap;background:#333;color:#fff;border-radius:18px;padding:8px 12px;font-size:12px}
+#cameraFilterChoices button.active,#cameraEffectChoices button.active{background:#fff;color:#111}
+#cameraSoundPanel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+#cameraSoundName{color:#bbb;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cameraLive.filter-mono{filter:grayscale(1)}#cameraLive.filter-warm{filter:sepia(.28) saturate(1.3)}#cameraLive.filter-cool{filter:hue-rotate(18deg) saturate(.9)}#cameraLive.filter-vivid{filter:saturate(1.7) contrast(1.08)}#cameraLive.filter-fade{filter:contrast(.82) brightness(1.08) saturate(.75)}
+#cameraLive.effect-soft{filter:brightness(1.08) saturate(.9)}#cameraLive.effect-vintage{filter:sepia(.35) contrast(.9)}#cameraLive.effect-dramatic{filter:contrast(1.35) saturate(1.2)}
+
 </style>
 </head>
 <body>
@@ -160,6 +172,15 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <div id="cameraFilterDots"><button type="button" aria-label="Filter 1">◉</button><button type="button" aria-label="Filter 2">◉</button></div>
  </div>
  <div class="camera-modes"><button class="active" data-bottom-mode="camera">CAMERA</button><button data-bottom-mode="create">CREATE</button><button data-bottom-mode="live">LIVE</button></div>
+ <div id="cameraEffectPanel" hidden>
+  <div class="camera-panel-title"><b>Filters & Effects</b><button id="cameraEffectsClose" type="button">×</button></div>
+  <div id="cameraFilterChoices">
+   <button type="button" data-filter="none" class="active">Original</button><button type="button" data-filter="mono">Mono</button><button type="button" data-filter="warm">Warm</button><button type="button" data-filter="cool">Cool</button><button type="button" data-filter="vivid">Vivid</button><button type="button" data-filter="fade">Fade</button>
+  </div>
+  <div id="cameraEffectChoices"><button type="button" data-effect="none" class="active">Normal</button><button type="button" data-effect="soft">Soft</button><button type="button" data-effect="vintage">Vintage</button><button type="button" data-effect="dramatic">Dramatic</button></div>
+ </div>
+ <div id="cameraSoundPanel" hidden><b>Sound for your video</b><button id="cameraChooseSound" type="button">Choose audio file</button><span id="cameraSoundName">No sound selected</span><button id="cameraClearSound" type="button">Remove</button><button id="cameraSoundClose" type="button">Done</button></div>
+ <input id="cameraSoundInput" type="file" accept="audio/*" hidden>
  <p id="cameraStatus" role="status"></p>
  <textarea id="cameraCaption" placeholder="Add a caption..." rows="2"></textarea>
  <button id="cameraPublish" disabled>Next</button>
@@ -1074,9 +1095,21 @@ window.retryMokiPostMedia=async(id,existingMedia=null)=>{
  }
 };
 
-let mokiCameraStream=null,mokiCameraRecorder=null,mokiCameraChunks=[],mokiCameraBlob=null,mokiCameraKind=null,mokiCameraDuration=15,mokiCameraFacing='environment',mokiCameraTimer=null,mokiCameraPreviewUrl=null;
+let mokiCameraStream=null,mokiCameraRecorder=null,mokiCameraChunks=[],mokiCameraBlob=null,mokiCameraKind=null,mokiCameraDuration=15,mokiCameraFacing='environment',mokiCameraTimer=null,mokiCameraPreviewUrl=null,mokiCameraSoundFile=null,mokiCameraSoundUrl=null,mokiCameraFilter='none',mokiCameraEffect='none',mokiCameraAudioContext=null,mokiCameraSoundElement=null,mokiCameraDrawFrame=0;
+const MOKI_CAMERA_FILTERS={none:'none',mono:'grayscale(1)',warm:'sepia(.28) saturate(1.3)',cool:'hue-rotate(18deg) saturate(.9)',vivid:'saturate(1.7) contrast(1.08)',fade:'contrast(.82) brightness(1.08) saturate(.75)'};
+const MOKI_CAMERA_EFFECTS={none:'none',soft:'brightness(1.08) saturate(.9)',vintage:'sepia(.35) contrast(.9)',dramatic:'contrast(1.35) saturate(1.2)'};
+function mokiCameraCanvasFilter(){return [MOKI_CAMERA_FILTERS[mokiCameraFilter],MOKI_CAMERA_EFFECTS[mokiCameraEffect]].filter(x=>x&&x!=='none').join(' ')||'none'}
+function applyMokiCameraLook(){
+ const live=$('cameraLive');live.style.filter=mokiCameraCanvasFilter();
+ document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter===mokiCameraFilter));
+ document.querySelectorAll('[data-effect]').forEach(x=>x.classList.toggle('active',x.dataset.effect===mokiCameraEffect));
+}
 function stopMokiCamera(){
+ if(mokiCameraTimer){clearTimeout(mokiCameraTimer);mokiCameraTimer=null}
  if(mokiCameraRecorder?.state==='recording')mokiCameraRecorder.stop();
+ if(mokiCameraDrawFrame)cancelAnimationFrame(mokiCameraDrawFrame);
+ if(mokiCameraSoundElement){mokiCameraSoundElement.pause();mokiCameraSoundElement=null}
+ if(mokiCameraAudioContext){mokiCameraAudioContext.close().catch(()=>{});mokiCameraAudioContext=null}
  if(mokiCameraStream){mokiCameraStream.getTracks().forEach(t=>t.stop());mokiCameraStream=null}
  if($('cameraLive'))$('cameraLive').srcObject=null;
 }
@@ -1084,24 +1117,21 @@ async function startMokiCamera(){
  const live=$('cameraLive'),hint=$('cameraStartHint');
  if(!navigator.mediaDevices?.getUserMedia){$('cameraStatus').textContent='ဒီ Browser မှာ Camera မရနိုင်ပါ။ Upload from device ကိုသုံးပါ။';return}
  try{
-  stopMokiCamera();
+  if(mokiCameraStream)stopMokiCamera();
   mokiCameraStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:mokiCameraFacing},width:{ideal:1080},height:{ideal:1920}}});
-  live.srcObject=mokiCameraStream;live.hidden=false;await live.play();hint.hidden=true;
+  live.srcObject=mokiCameraStream;live.hidden=false;await live.play();hint.hidden=true;applyMokiCameraLook();
   $('cameraStatus').textContent='Camera အသင့်ဖြစ်ပါပြီ။';
  }catch(e){$('cameraStatus').textContent='Camera ဖွင့်မရပါ: '+(e.name==='NotAllowedError'?'Camera ခွင့်ပြုချက်ပေးပါ။':e.message)+' · Gallery Upload ကိုသုံးနိုင်ပါတယ်။';}
 }
 function setMokiCameraFile(file,kind){
  if(!file)return;
- const transfer=new DataTransfer();transfer.items.add(file);$('postFile').files=transfer.files;
- $('recordVideo').value='';
- mokiCameraBlob=file;mokiCameraKind=kind;
- $('cameraLive').hidden=true;$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').hidden=true;
+ const transfer=new DataTransfer();transfer.items.add(file);$('postFile').files=transfer.files;$('recordVideo').value='';
+ mokiCameraBlob=file;mokiCameraKind=kind;$('cameraLive').hidden=true;$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').hidden=true;
  if(mokiCameraPreviewUrl)URL.revokeObjectURL(mokiCameraPreviewUrl);
  const url=mokiCameraPreviewUrl=URL.createObjectURL(file);
- if(kind==='photo'){$('cameraPhotoPreview').src=url;$('cameraPhotoPreview').hidden=false}
+ if(kind==='photo'){$('cameraPhotoPreview').src=url;$('cameraPhotoPreview').style.filter=mokiCameraCanvasFilter();$('cameraPhotoPreview').hidden=false}
  else{$('cameraVideoPreview').src=url;$('cameraVideoPreview').hidden=false}
- $('cameraStartHint').hidden=true;$('cameraRetake').hidden=false;$('cameraUse').hidden=false;
- $('cameraCapture').hidden=true;$('cameraPublish').disabled=false;
+ $('cameraStartHint').hidden=true;$('cameraRetake').hidden=false;$('cameraUse').hidden=false;$('cameraCapture').hidden=true;$('cameraPublish').disabled=false;
  $('mokiCameraStudio').classList.add('ready');$('cameraStatus').textContent='Preview အဆင်သင့်ပါပြီ။ Caption ထည့်ပြီး Next နှိပ်ပါ။';
 }
 $('cameraStart').onclick=()=>void startMokiCamera();
@@ -1110,36 +1140,50 @@ $('cameraRecent').onclick=()=>$('cameraGalleryInput').click();
 $('cameraGalleryInput').onchange=e=>{const file=e.target.files?.[0];if(file)setMokiCameraFile(file,file.type.startsWith('image/')?'photo':'video')};
 $('cameraFlip').onclick=async()=>{mokiCameraFacing=mokiCameraFacing==='environment'?'user':'environment';await startMokiCamera()};
 $('cameraFlash').onclick=async()=>{const track=mokiCameraStream?.getVideoTracks()[0];if(!track)return $('cameraStatus').textContent='Camera မဖွင့်ရသေးပါ။';const caps=track.getCapabilities?.();if(!caps?.torch)return $('cameraStatus').textContent='ဒီစက်မှာ Flash/Torch မရနိုင်ပါ။';try{const on=track.getSettings().torch!==true;await track.applyConstraints({advanced:[{torch:on}]});$('cameraStatus').textContent=on?'Flash ဖွင့်ထားသည်။':'Flash ပိတ်ထားသည်။'}catch(e){$('cameraStatus').textContent='Flash မရနိုင်ပါ။'}};
-$('cameraTimer').onclick=()=>{$('cameraStatus').textContent='Timer မုဒ်: Capture နှိပ်ပြီး 3 စက္ကန့်အကြာ ရိုက်ကူးပါ။';$('cameraTimer').dataset.enabled=$('cameraTimer').dataset.enabled==='1'?'0':'1'};
+$('cameraTimer').onclick=()=>{const enabled=$('cameraTimer').dataset.enabled!=='1';$('cameraTimer').dataset.enabled=enabled?'1':'0';$('cameraStatus').textContent=enabled?'3 စက္ကန့် Timer ဖွင့်ထားသည်။':'Timer ပိတ်ထားသည်။'};
 $('cameraLayout').onclick=()=>{$('cameraStage').classList.toggle('camera-grid');$('cameraStatus').textContent='Grid ကို '+($('cameraStage').classList.contains('camera-grid')?'ဖွင့်ထားသည်။':'ပိတ်ထားသည်။')};
-$('cameraEffects').onclick=()=>$('cameraStatus').textContent='Effects Library ကို နောက်အဆင့်တွင် ထည့်သွင်းပါမည်။';
-$('cameraMore').onclick=()=>$('cameraStatus').textContent='Camera settings';
-$('cameraToolsDown').onclick=()=>$('cameraStatus').textContent='Camera tools';
-$('cameraSound').onclick=()=>$('cameraStatus').textContent='အသုံးပြုခွင့်ရှိသော Sound Library ကို နောက်အဆင့်တွင် ချိတ်ဆက်ပါမည်။';
+$('cameraEffects').onclick=()=>{$('cameraEffectPanel').hidden=!$('cameraEffectPanel').hidden;$('cameraSoundPanel').hidden=true};
+$('cameraEffectsClose').onclick=()=>$('cameraEffectPanel').hidden=true;
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{mokiCameraFilter=b.dataset.filter;applyMokiCameraLook();if(mokiCameraKind==='photo')$('cameraPhotoPreview').style.filter=mokiCameraCanvasFilter()});
+document.querySelectorAll('[data-effect]').forEach(b=>b.onclick=()=>{mokiCameraEffect=b.dataset.effect;applyMokiCameraLook();if(mokiCameraKind==='photo')$('cameraPhotoPreview').style.filter=mokiCameraCanvasFilter()});
+$('cameraMore').onclick=()=>{$('cameraEffectPanel').hidden=false;$('cameraStatus').textContent='Filter နှင့် Effect ရွေးချယ်ပါ။'};
+$('cameraToolsDown').onclick=()=>{$('cameraEffectPanel').hidden=true;$('cameraSoundPanel').hidden=true};
+$('cameraSound').onclick=()=>{$('cameraSoundPanel').hidden=!$('cameraSoundPanel').hidden;$('cameraEffectPanel').hidden=true};
+$('cameraChooseSound').onclick=()=>$('cameraSoundInput').click();
+$('cameraSoundInput').onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/'))return $('cameraStatus').textContent='Audio ဖိုင်ကိုသာ ရွေးပါ။';if(mokiCameraSoundUrl)URL.revokeObjectURL(mokiCameraSoundUrl);mokiCameraSoundFile=file;mokiCameraSoundUrl=URL.createObjectURL(file);$('cameraSoundName').textContent=file.name;$('cameraStatus').textContent='Sound ရွေးပြီးပါပြီ။ Video recording မှာ အသံပေါင်းထည့်ပါမယ်။'};
+$('cameraClearSound').onclick=()=>{mokiCameraSoundFile=null;if(mokiCameraSoundUrl)URL.revokeObjectURL(mokiCameraSoundUrl);mokiCameraSoundUrl=null;$('cameraSoundName').textContent='No sound selected';$('cameraSoundInput').value=''};
+$('cameraSoundClose').onclick=()=>$('cameraSoundPanel').hidden=true;
 document.querySelectorAll('#cameraDuration [data-duration]').forEach(b=>b.onclick=()=>{mokiCameraDuration=Number(b.dataset.duration);document.querySelectorAll('#cameraDuration [data-duration]').forEach(x=>x.classList.toggle('active',x===b))});
 document.querySelectorAll('#cameraDuration [data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cameraDuration [data-mode]').forEach(x=>x.classList.toggle('active',x===b));const isText=b.dataset.mode==='text';$('cameraCaption').style.display=isText?'block':'';$('cameraCaption').placeholder=isText?'Write something...':'Add a caption...';$('cameraCapture').hidden=isText||!!mokiCameraBlob;$('cameraPublish').disabled=isText?!$('cameraCaption').value.trim():!mokiCameraBlob;$('mokiCameraStudio').classList.toggle('ready',isText||!!mokiCameraBlob);$('cameraStatus').textContent=isText?'Text Post — စာသားရေးပြီး Next နှိပ်ပါ။':'Camera mode';});
 $('cameraCapture').onclick=async()=>{
  if(!mokiCameraStream){await startMokiCamera();if(!mokiCameraStream)return}
  const timer=$('cameraTimer').dataset.enabled==='1'?3:0;
- if(timer){$('cameraStatus').textContent='ရိုက်ကူးရန် '+timer+'…';await new Promise(r=>setTimeout(r,timer*1000))}
+ if(timer){$('cameraStatus').textContent='ရိုက်ကူးရန် 3…';await new Promise(r=>setTimeout(r,3000))}
  const mode=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode;
  if(mode==='photo'){
   const video=$('cameraLive'),canvas=document.createElement('canvas');canvas.width=video.videoWidth||720;canvas.height=video.videoHeight||1280;
-  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  const ctx=canvas.getContext('2d');ctx.filter=mokiCameraCanvasFilter();ctx.drawImage(video,0,0,canvas.width,canvas.height);
   canvas.toBlob(blob=>{if(blob)setMokiCameraFile(new File([blob],'moki-photo.jpg',{type:'image/jpeg'}),'photo')},'image/jpeg',.92);return;
  }
  if(!window.MediaRecorder){$('cameraStatus').textContent='ဒီ Browser မှာ Video Recording မရနိုင်ပါ။ Upload ကိုသုံးပါ။';return}
  if(mokiCameraRecorder?.state==='recording'){mokiCameraRecorder.stop();return}
- const types=['video/mp4;codecs=h264,aac','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
- const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+ const types=['video/mp4;codecs=h264,aac','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+ let canvasStream=null,canvas=null,ctx=null,mixedStream=null;
  try{
-  mokiCameraChunks=[];mokiCameraRecorder=new MediaRecorder(mokiCameraStream,mime?{mimeType:mime}:undefined);
+  canvas=document.createElement('canvas');canvas.width=$('cameraLive').videoWidth||720;canvas.height=$('cameraLive').videoHeight||1280;ctx=canvas.getContext('2d');
+  const draw=()=>{if(!mokiCameraStream)return;ctx.filter=mokiCameraCanvasFilter();ctx.drawImage($('cameraLive'),0,0,canvas.width,canvas.height);mokiCameraDrawFrame=requestAnimationFrame(draw)};draw();canvasStream=canvas.captureStream(30);
+  const audioContext=new (window.AudioContext||window.webkitAudioContext)();mokiCameraAudioContext=audioContext;await audioContext.resume();
+  const destination=audioContext.createMediaStreamDestination();
+  const mic=audioContext.createMediaStreamSource(new MediaStream(mokiCameraStream.getAudioTracks()));mic.connect(destination);
+  if(mokiCameraSoundUrl){mokiCameraSoundElement=new Audio(mokiCameraSoundUrl);mokiCameraSoundElement.loop=true;const sound=audioContext.createMediaElementSource(mokiCameraSoundElement);const gain=audioContext.createGain();gain.gain.value=.75;sound.connect(gain).connect(destination);await mokiCameraSoundElement.play()}
+  mixedStream=new MediaStream([...canvasStream.getVideoTracks(),...destination.stream.getAudioTracks()]);
+  mokiCameraRecorder=new MediaRecorder(mixedStream,mime?{mimeType:mime}:undefined);mokiCameraChunks=[];
   mokiCameraRecorder.ondataavailable=e=>{if(e.data?.size)mokiCameraChunks.push(e.data)};
   mokiCameraRecorder.onerror=()=>{$('cameraStatus').textContent='Video ရိုက်ကူးမှု မအောင်မြင်ပါ။'};
-  mokiCameraRecorder.onstop=()=>{const blob=new Blob(mokiCameraChunks,{type:mokiCameraRecorder.mimeType||'video/webm'});const ext=blob.type.includes('mp4')?'mp4':'webm';setMokiCameraFile(new File([blob],'moki-video.'+ext,{type:blob.type}),'video');$('cameraCapture').classList.remove('recording')};
+  mokiCameraRecorder.onstop=()=>{const blob=new Blob(mokiCameraChunks,{type:mokiCameraRecorder.mimeType||'video/webm'});const ext=blob.type.includes('mp4')?'mp4':'webm';setMokiCameraFile(new File([blob],'moki-video.'+ext,{type:blob.type}),'video');$('cameraCapture').classList.remove('recording');if(mokiCameraSoundElement){mokiCameraSoundElement.pause();mokiCameraSoundElement=null}if(mokiCameraAudioContext){mokiCameraAudioContext.close().catch(()=>{});mokiCameraAudioContext=null}canvasStream?.getTracks().forEach(t=>t.stop())};
   mokiCameraRecorder.start();$('cameraCapture').classList.add('recording');$('cameraStatus').textContent='Recording… '+mokiCameraDuration+'s အတွင်း အလိုအလျောက်ရပ်ပါမည်။';
   mokiCameraTimer=setTimeout(()=>{if(mokiCameraRecorder?.state==='recording')mokiCameraRecorder.stop()},mokiCameraDuration*1000);
- }catch(e){$('cameraStatus').textContent='Video ရိုက်ကူးမရပါ: '+e.message}
+ }catch(e){canvasStream?.getTracks().forEach(t=>t.stop());$('cameraStatus').textContent='Video ရိုက်ကူးမရပါ: '+e.message}
 };
 $('cameraRetake').onclick=()=>{mokiCameraBlob=null;mokiCameraKind=null;$('postFile').value='';if(mokiCameraPreviewUrl){URL.revokeObjectURL(mokiCameraPreviewUrl);mokiCameraPreviewUrl=null}$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').pause();$('cameraVideoPreview').hidden=true;$('cameraRetake').hidden=true;$('cameraUse').hidden=true;$('cameraCapture').hidden=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode==='text';$('cameraStartHint').hidden=false;$('cameraPublish').disabled=true;$('mokiCameraStudio').classList.remove('ready');if(mokiCameraStream)$('cameraLive').hidden=false};
 $('cameraUse').onclick=()=>{$('cameraStatus').textContent='ရွေးချယ်ပြီးပါပြီ။ Caption ထည့်ပြီး Next နှိပ်ပါ။'};
