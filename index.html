@@ -1574,9 +1574,12 @@ async function mokiLiveStartHost(){
 }
 function mokiLiveChatLine(label,message){const line=document.createElement('p');line.textContent=label+': '+message;$('mokiLiveChatLog').append(line);while($('mokiLiveChatLog').children.length>200)$('mokiLiveChatLog').firstElementChild.remove();$('mokiLiveChatLog').scrollTop=$('mokiLiveChatLog').scrollHeight}
 const mokiLivePendingPeers=new Map();
+const mokiLiveHostTimers=new Map();
+function mokiLiveDropPeer(viewer,pc){if(mokiLiveHostPeers.get(viewer)!==pc)return;clearTimeout(mokiLiveHostTimers.get(viewer));mokiLiveHostTimers.delete(viewer);mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);pc.close();mokiLiveCount()}
+function mokiLiveHostTimeout(viewer,pc,ms){clearTimeout(mokiLiveHostTimers.get(viewer));mokiLiveHostTimers.set(viewer,setTimeout(()=>{if(pc.connectionState!=='connected')mokiLiveDropPeer(viewer,pc)},ms))}
 function mokiLiveCount(){ $('mokiLiveViewerCount').textContent='Viewers: '+[...mokiLiveHostPeers.values()].filter(p=>p.connectionState==='connected').length; }
 async function mokiLiveHostSignal(row){
- if(!row||row.stream_id!==mokiLiveStreamId||!mokiLiveHostStream)return;
+ if(!row||row.stream_id!==mokiLiveStreamId||!mokiLiveHostStream||$('mokiStopLive').disabled)return;
  const viewer=row.sender_id,stream=mokiLiveStreamId;let joiningPc=null,token=null;
  try{
   if(row.signal_type==='comment'||row.signal_type==='reaction'){
@@ -1589,10 +1592,10 @@ async function mokiLiveHostSignal(row){
    if(mokiLiveHostPeers.has(viewer)||mokiLivePendingPeers.has(viewer))return;
    token={};mokiLivePendingPeers.set(viewer,token);
    const config=await mokiLivePeerConfig();if(stream!==mokiLiveStreamId||mokiLivePendingPeers.get(viewer)!==token||!mokiLiveHostStream)return;
-   const pc=joiningPc=new RTCPeerConnection(config);mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);mokiLiveCount();
+   const pc=joiningPc=new RTCPeerConnection(config);mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);mokiLiveCount();mokiLiveHostTimeout(viewer,pc,30000);
    mokiLiveHostStream.getTracks().forEach(t=>pc.addTrack(t,mokiLiveHostStream));
-   pc.onicecandidate=e=>{if(e.candidate){const kind=e.candidate.type||'unknown';mokiLiveStatus('LIVE ICE: '+kind.toUpperCase()+' candidate ရရှိပါပြီ။');void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(err=>mokiLiveStatus('ICE ပို့မရပါ: '+err.message))}};
-   pc.onconnectionstatechange=()=>{if(mokiLiveHostPeers.get(viewer)!==pc)return;mokiLiveCount();if(pc.connectionState==='connected')mokiLiveStatus('Viewer ချိတ်ဆက်ပြီး LIVE လွှင့်နေပါပြီ။');if(['failed','closed','disconnected'].includes(pc.connectionState)){if(pc.connectionState==='disconnected')mokiLiveStatus('Viewer connection ပြတ်တောက်နေသည်…');if(['failed','closed'].includes(pc.connectionState)){pc.close();if(mokiLiveHostPeers.get(viewer)===pc)mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);mokiLiveCount()}}};
+   pc.onicecandidate=e=>{if(e.candidate&&stream===mokiLiveStreamId&&mokiLiveHostPeers.get(viewer)===pc){const kind=e.candidate.type||'unknown';mokiLiveStatus('LIVE ICE: '+kind.toUpperCase()+' candidate ရရှိပါပြီ။');void mokiLiveSend(stream,viewer,'ice',e.candidate.toJSON()).catch(err=>mokiLiveStatus('ICE ပို့မရပါ: '+err.message))}};
+   pc.onconnectionstatechange=()=>{if(mokiLiveHostPeers.get(viewer)!==pc)return;mokiLiveCount();if(pc.connectionState==='connected'){clearTimeout(mokiLiveHostTimers.get(viewer));mokiLiveHostTimers.delete(viewer);mokiLiveStatus('Viewer ချိတ်ဆက်ပြီး LIVE လွှင့်နေပါပြီ။')}else if(pc.connectionState==='disconnected'){mokiLiveHostTimeout(viewer,pc,20000);mokiLiveStatus('Viewer connection ပြတ်တောက်နေသည်…')}else if(['failed','closed'].includes(pc.connectionState))mokiLiveDropPeer(viewer,pc)};
    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
    if(stream===mokiLiveStreamId&&mokiLiveHostPeers.get(viewer)===pc)await mokiLiveSend(stream,viewer,'offer',pc.localDescription.toJSON());
   }else{
@@ -1605,14 +1608,14 @@ async function mokiLiveHostSignal(row){
     if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(row.payload));
     else if((mokiLiveIceQueues.get(viewer)?.length||0)<128)mokiLiveIceQueues.get(viewer)?.push(row.payload);
    }else if(row.signal_type==='leave'){
-    pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);mokiLiveCount();
+    mokiLiveDropPeer(viewer,pc);
    }
   }
- }catch(e){if(joiningPc&&mokiLiveHostPeers.get(viewer)===joiningPc){mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);joiningPc.close();mokiLiveCount()}if(stream===mokiLiveStreamId)mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}finally{if(token&&mokiLivePendingPeers.get(viewer)===token)mokiLivePendingPeers.delete(viewer)}
+ }catch(e){if(joiningPc&&mokiLiveHostPeers.get(viewer)===joiningPc){mokiLiveDropPeer(viewer,joiningPc)}if(stream===mokiLiveStreamId)mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}finally{if(token&&mokiLivePendingPeers.get(viewer)===token)mokiLivePendingPeers.delete(viewer)}
 }
 async function mokiLiveStopHost(){
  const id=mokiLiveStreamId,uid=user?.id;if(!id||$('mokiStopLive').disabled)return;
- mokiLivePendingPeers.clear();$('mokiStopLive').disabled=true;
+ mokiLivePendingPeers.clear();for(const timer of mokiLiveHostTimers.values())clearTimeout(timer);mokiLiveHostTimers.clear();$('mokiStopLive').disabled=true;
  for(const viewer of mokiLiveHostPeers.keys())void mokiLiveSend(id,viewer,'leave',{}).catch(()=>{});
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
