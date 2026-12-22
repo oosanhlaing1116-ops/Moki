@@ -804,7 +804,7 @@ async function loadMokiActivityCenter(){
   for(const row of rows){const post=result.data?.find(x=>x.id===row.post_id);if(!post)continue;
    const item=document.createElement('div');item.style.cssText='padding:12px;border-bottom:1px solid #ddd;display:flex;gap:10px;align-items:center';
    const title=document.createElement('span');title.style.flex='1';title.textContent=post.content||'Moki video';
-   const open=document.createElement('button');open.textContent='Open';open.style.cssText='padding:8px 12px;background:#111;color:#fff;border-radius:8px';open.onclick=()=>{const u=new URL(location.href);u.searchParams.set('video',post.id);history.replaceState(null,'',u.href);switchTab('feed')};
+   const open=document.createElement('button');open.textContent='Open';open.style.cssText='padding:8px 12px;background:#111;color:#fff;border-radius:8px';open.onclick=()=>{followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed');const first=$('posts').querySelector('article');if(first)first.scrollIntoView({behavior:'smooth',block:'start'})};
    item.append(title,open);host.append(item)
   }
  }
