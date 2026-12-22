@@ -1970,11 +1970,10 @@ $('sendForm').onsubmit=async e=>{
  if((!content&&!file)||!peer||!uid||b.disabled)return;
  if(!navigator.onLine){const message='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Message မပို့ရသေးပါ။ ရေးထားသောစာသားနှင့် ရွေးထားသောဖိုင်ကို မဖျက်ထားပါ။ အင်တာနက်ပြန်ရပါက Send ကို ကိုယ်တိုင်နှိပ်ပြီး ပြန်ပို့ပါ။';$('chatUploadStatus').textContent=message;alert(message);return;}
  b.disabled=true;
- const pendingAttachmentSave=mokiAttachmentSaveTasks.get(uid+':'+peer);if(pendingAttachmentSave)await pendingAttachmentSave;
  if(isGroup){
-  if(!content&&!file)return;
-  b.disabled=true;let groupUploadedPath=null;
+  let groupUploadedPath=null;
   try{
+   const pendingAttachmentSave=mokiAttachmentSaveTasks.get(uid+':'+peer);if(pendingAttachmentSave)await pendingAttachmentSave;
    let groupContent=content;
    if(file){
     const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','application/pdf','text/plain','audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/x-wav','audio/aac'];
@@ -2002,9 +2001,9 @@ $('sendForm').onsubmit=async e=>{
   }finally{b.disabled=false}
   return;
  }
- b.disabled=true;
  let uploadedPath=null;
  try{
+  const pendingAttachmentSave=mokiAttachmentSaveTasks.get(uid+':'+peer);if(pendingAttachmentSave)await pendingAttachmentSave;
   let messageContent=content;
   if(file){
    const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','application/pdf','text/plain','audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/x-wav','audio/aac'];
