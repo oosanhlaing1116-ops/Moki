@@ -725,13 +725,31 @@ function subscribeMokiFeed(uid){
   })
   .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki feed realtime:',status)});
 }
+let mokiNotificationToastTimer=null;
+function showMokiInAppNotification(row){
+ if(!row||document.hidden)return;
+ let toast=document.getElementById('mokiRealtimeToast');
+ if(!toast){
+  toast=document.createElement('button');
+  toast.id='mokiRealtimeToast';
+  toast.type='button';
+  toast.setAttribute('aria-live','polite');
+  toast.style.cssText='position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:9999;max-width:560px;margin:0 auto;padding:13px 16px;border:1px solid rgba(255,255,255,.18);border-radius:14px;background:#20202a;color:#fff;text-align:left;box-shadow:0 8px 28px rgba(0,0,0,.28);font:inherit;cursor:pointer;display:none';
+  document.body.append(toast);
+  toast.addEventListener('click',()=>{clearTimeout(mokiNotificationToastTimer);toast.style.display='none';switchTab('alerts')});
+ }
+ toast.textContent='🔔 '+String(row.message||'Notification အသစ်ရရှိသည်။').slice(0,180)+' · ကြည့်ရန်';
+ toast.style.display='block';
+ clearTimeout(mokiNotificationToastTimer);
+ mokiNotificationToastTimer=setTimeout(()=>{toast.style.display='none'},6500);
+}
 function subscribeMokiNotifications(uid){
  if(!uid||user?.id!==uid)return;
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
  notificationChannel=client.channel('moki-notifications-'+uid)
   .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},payload=>{
    if(user?.id!==uid)return;
-   if(payload.eventType==='INSERT')showMokiBrowserNotification(payload.new);
+   if(payload.eventType==='INSERT'){showMokiInAppNotification(payload.new);showMokiBrowserNotification(payload.new)}
    void loadNotifications();
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
