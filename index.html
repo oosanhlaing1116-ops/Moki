@@ -345,14 +345,38 @@ async function showMokiBrowserNotification(row){
   new Notification('Moki',options);
  }catch(e){console.warn('Moki browser notification:',e)}
 }
+const MOKI_VAPID_PUBLIC_KEY='BAbCD8RBMBNejLgJtLS7pY0x3r3CmpqoL7sso0IITPYqmUphrzoOY58JkEoblZJrGB--Iw1oKRQMnpka3GgsVHg';
+function mokiVapidBytes(value){
+ const padding='='.repeat((4-value.length%4)%4);
+ const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));
+ return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function saveMokiPushSubscription(registration){
+ if(!user?.id)throw new Error('အကောင့်ဝင်ထားရန် လိုအပ်ပါသည်။');
+ if(!registration?.pushManager)throw new Error('ဒီ Browser မှာ Push API မရနိုင်ပါ။');
+ let subscription=await registration.pushManager.getSubscription();
+ if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:mokiVapidBytes(MOKI_VAPID_PUBLIC_KEY)});
+ const json=subscription.toJSON();
+ const keys=json.keys||{};
+ if(!keys.p256dh||!keys.auth)throw new Error('Push Subscription Key မရရှိပါ။');
+ const saved=await client.from('moki_push_subscriptions').upsert({
+  user_id:user.id,endpoint:subscription.endpoint,p256dh:keys.p256dh,auth:keys.auth,subscription:json,updated_at:new Date().toISOString()
+ },{onConflict:'endpoint'});
+ if(saved.error)throw saved.error;
+ return subscription;
+}
 async function enableMokiBrowserNotifications(){
  const status=$('browserNotificationStatus');
  if(!('Notification' in window)){status.textContent='ဒီ Browser မှာ Notification API မရနိုင်ပါ။ iPhone တွင် Home Screen သို့ Add လုပ်ထားသော Web App ဖြင့် စမ်းပါ။';return}
  if(!window.isSecureContext){status.textContent='HTTPS လိုအပ်ပါသည်။';return}
  try{
   const permission=await Notification.requestPermission();
-  if(permission==='granted')await registerMokiServiceWorker();
-  status.textContent=permission==='granted'?'Browser Notification ခွင့်ပြုထားပါပြီ။ App ဖွင့်ထားပြီး နောက်ခံသို့ထားချိန်တွင် စမ်းသပ်နိုင်ပါသည်။':permission==='denied'?'Notification ကို ပိတ်ထားသည်။ Browser Settings မှ ပြန်ဖွင့်ပါ။':'ခွင့်ပြုချက် မပေးရသေးပါ။';
+  if(permission==='granted'){
+   const registration=await registerMokiServiceWorker();
+   if(!registration)throw new Error('Service Worker မတင်နိုင်ပါ။ Home Screen App ကို ပြန်ဖွင့်ပါ။');
+   await saveMokiPushSubscription(registration);
+   status.textContent='Notification ခွင့်ပြုထားပြီး ဒီ Device ကို Moki Push စနစ်တွင် မှတ်ပုံတင်ပြီးပါပြီ။ Server Webhook ချိတ်ဆက်ပြီးမှ App ပိတ်ထားချိန် Push ရောက်ပါမည်။';
+  }else status.textContent=permission==='denied'?'Notification ကို ပိတ်ထားသည်။ Browser Settings မှ ပြန်ဖွင့်ပါ။':'ခွင့်ပြုချက် မပေးရသေးပါ။';
  }catch(e){status.textContent='Notification ဖွင့်မရပါ: '+(e.message||e)}
 }
 $('enableBrowserNotifications').addEventListener('click',enableMokiBrowserNotifications);
