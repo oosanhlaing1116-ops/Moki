@@ -600,7 +600,7 @@ async function loadMessages(){
   const reactions=byMessage.get(m.id)||[];
   const grouped=emojis.map(emoji=>{const matching=reactions.filter(x=>x.emoji===emoji);return matching.length?'<button type="button" class="secondary moki-reaction'+(matching.some(x=>x.user_id===uid)?' selected':'')+'" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" style="padding:3px 7px;margin:4px 3px 0 0;font-size:12px">'+emoji+' '+matching.length+'</button>':''}).join('');
   const picker='<div class="moki-reaction-picker" style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px">'+emojis.map(emoji=>'<button type="button" class="secondary moki-add-reaction" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'" style="padding:2px 5px;font-size:12px">'+emoji+'</button>').join('')+'</div>';
-  return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div><div class="moki-reactions">'+grouped+'</div>'+picker+(m.sender_id===uid?'<button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>';
+  return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.edited_at?' · Edited':'')+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div><div class="moki-reactions">'+grouped+'</div>'+picker+(m.sender_id===uid?'<button type="button" class="secondary moki-edit-message" data-message-id="'+esc(m.id)+'" data-content="'+esc(m.content).replace(/"/g,'&quot;')+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Edit</button><button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>';
  }).join('')||'<small>Start a conversation</small>';
  if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}
  if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
@@ -625,6 +625,23 @@ $('chatMessages').addEventListener('click',async event=>{
    }
    if(user?.id===uid)await loadMessages();
   }catch(error){alert('Reaction မထည့်နိုင်ပါ: '+error.message);reactionButton.disabled=false}
+  return;
+ }
+ const editButton=event.target.closest('.moki-edit-message');
+ if(editButton&&!editButton.disabled){
+  const messageId=editButton.dataset.messageId,uid=user?.id;
+  if(!uid||!messageId)return;
+  const original=editButton.dataset.content||'';
+  const updated=prompt('စာသားကို ပြင်ဆင်ပါ။',original);
+  if(updated===null)return;
+  if(!updated.trim()||updated.trim().length>5000){alert('စာသားသည် ၁ မှ ၅၀၀၀ လုံးအတွင်း ဖြစ်ရပါမည်။');return}
+  if(updated.trim()===original)return;
+  editButton.disabled=true;
+  try{
+   const result=await client.rpc('moki_edit_message',{target_message_id:messageId,new_content:updated.trim()});
+   if(result.error)throw result.error;
+   if(user?.id===uid)await loadMessages();
+  }catch(error){alert('စာပြင်မရပါ: '+error.message);editButton.disabled=false}
   return;
  }
  const button=event.target.closest('.moki-delete-message');
