@@ -340,6 +340,7 @@ async function openPublicProfile(profileId){
   const follow=$('publicFollow');follow.textContent=isFollowing?'Following ✓':'Follow +';follow.disabled=!!ownFollow.error;
   follow.onclick=async()=>{
    if(user?.id!==uid||follow.disabled)return;
+   if(!navigator.onLine){msg.textContent='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Friend အခြေအနေ မပြောင်းလဲရသေးပါ။';return;}
    if(!navigator.onLine){msg.textContent='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Follow မပြောင်းလဲရသေးပါ။';return;}follow.disabled=true;
    try{
     const result=isFollowing?await client.from('follows').delete().eq('follower_id',uid).eq('following_id',profileId):await client.from('follows').insert({follower_id:uid,following_id:profileId});
@@ -757,6 +758,7 @@ async function loadFriends(){
 }
 window.cancelFriendRequest=async id=>{
  const uid=user?.id;if(!uid||!id)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Friend Request မရုပ်သိမ်းရသေးပါ။');return}
  if(!confirm('ပို့ထားသော Friend Request ကို ပြန်ရုပ်သိမ်းမလား?'))return;
  const r=await client.from('friendships').delete().eq('id',id).eq('requester_id',uid).eq('status','pending');
  if(r.error){alert('Request ပြန်ရုပ်သိမ်းမရပါ: '+r.error.message);return}
@@ -764,6 +766,7 @@ window.cancelFriendRequest=async id=>{
 };
 window.removeMokiFriend=async otherId=>{
  const uid=user?.id;if(!uid||!otherId||otherId===uid)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Friend ကို မဖယ်ရှားရသေးပါ။');return}
  if(!confirm('ဒီသူငယ်ချင်းကို Friend စာရင်းမှ ဖယ်ရှားမလား?'))return;
  const r=await client.from('friendships').delete().eq('status','accepted').or('and(requester_id.eq.'+uid+',addressee_id.eq.'+otherId+'),and(requester_id.eq.'+otherId+',addressee_id.eq.'+uid+')');
  if(r.error){alert('Friend ကို ဖယ်ရှားမရပါ: '+r.error.message);return}
@@ -772,6 +775,7 @@ window.removeMokiFriend=async otherId=>{
 };
 window.respondFriend=async(id,status)=>{
  const uid=user?.id;if(!uid||!id||!['accepted','declined'].includes(status))return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Friend Request ကို မပြောင်းလဲရသေးပါ။');return}
  if(status==='declined'){
   if(!confirm('ဒီ Friend Request ကို ငြင်းပယ်မလား?'))return;
   const r=await client.from('friendships').delete().eq('id',id).eq('addressee_id',uid).eq('status','pending');
@@ -1489,6 +1493,7 @@ window.openChat=async(id,name)=>{
 const groupManageBtn=document.createElement('button');groupManageBtn.type='button';groupManageBtn.textContent='Group settings';groupManageBtn.className='secondary';groupManageBtn.classList.add('hidden');$('chatTitle').after(groupManageBtn);
 async function manageMokiGroup(){
  const gid=activeChat?.startsWith('group:')?activeChat.slice(6):null;if(!gid||!user)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Group Settings ကို ပြောင်းလဲ၍မရပါ။');return}
  const uid=user.id;
  const [gr,mr]=await Promise.all([client.from('moki_groups').select('id,name').eq('id',gid).maybeSingle(),client.from('moki_group_members').select('user_id,role').eq('group_id',gid)]);
  if(user?.id!==uid||activeChat!=='group:'+gid)return;
