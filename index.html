@@ -3879,6 +3879,7 @@ adminButton.onclick=async()=>{
   'Platform commission revenue balance: '+money(ledger.platform_balance_minor),
   'Creator MYR balances: '+money(ledger.creator_balances_minor),
   'External payout clearing (not revenue): '+money(ledger.payout_clearing_balance_minor),
+  'Incoming payment clearing (not revenue): '+money(ledger.payment_clearing_balance_minor),
   'Actually posted platform fees: '+money(ledger.posted_platform_fees_minor),
   'Commission policy: '+(commission.enabled&&commission.configured?'Configured and enabled':'Not configured · no commission charged'),
   'LIVE gift fee: '+(commission.live_gift_fee_bps==null?'Not set':(commission.live_gift_fee_bps/100)+'%'),
