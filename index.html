@@ -272,7 +272,11 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 <div class="tool-group"><div class="tool-label">Watch history</div><div id="mokiActivityHistory" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></div>
 <div class="tool-group"><div class="tool-label">Saved videos</div><div id="mokiActivitySaved" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></div>
 </section><section id="mokiOfflinePage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
-<button class="tool-back" id="mokiOfflineBack" type="button" style="background:transparent;color:#111">←</button><h2 style="font-size:28px;font-weight:850">Offline videos</h2><p id="mokiOfflineStorage" style="color:#666">ဒီ Device ထဲမှာ သိမ်းထားတဲ့ Video များ</p><div id="mokiOfflineList" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></section><section id="mokiWellbeingPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
+<button class="tool-back" id="mokiOfflineBack" type="button" style="background:transparent;color:#111">←</button><h2 style="font-size:28px;font-weight:850">Offline videos</h2><p id="mokiOfflineStorage" style="color:#666">ဒီ Device ထဲမှာ သိမ်းထားတဲ့ Video များ</p><div id="mokiOfflineList" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></section><section id="mokiSecurityPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
+<button class="tool-back" id="mokiSecurityBack" type="button" style="background:transparent;color:#111">←</button><h2>Security &amp; permissions</h2>
+<div class="tool-group"><div class="tool-label">Account</div><div class="tool-card" style="padding:14px"><p id="mokiSecurityEmail"></p><p id="mokiSecurityVerified"></p><p id="mokiSecurityProvider"></p><button class="tool-row" id="mokiSecurityLogoutOthers">Sign out other sessions ›</button></div></div>
+<div class="tool-group"><div class="tool-label">Device permissions</div><div class="tool-card" style="padding:14px"><p id="mokiSecurityCamera"></p><p id="mokiSecurityMic"></p><p id="mokiSecurityPush"></p><button class="tool-row" id="mokiSecurityRefresh">Refresh permissions ›</button><p class="tool-note">Camera နှင့် microphone permission ကို browser သို့မဟုတ် ဖုန်း Settings မှ ပြောင်းနိုင်ပါသည်။</p></div></div>
+<div class="tool-card"><button class="tool-row" id="mokiSecurityBlocked">Blocked users ›</button><button class="tool-row" id="mokiSecurityPrivacy">Privacy settings ›</button></div><p id="mokiSecurityStatus" role="status"></p></section><section id="mokiWellbeingPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
 <button class="tool-back" id="mokiWellbeingBack" type="button" style="background:transparent;color:#111">←</button><h2>Time and well-being</h2>
 <div class="tool-card" style="padding:16px"><p>Today's screen time</p><h2 id="mokiWellbeingTime">0 min</h2><progress id="mokiWellbeingProgress" max="60" value="0" style="width:100%;accent-color:#111"></progress><p id="mokiWellbeingStatus" aria-live="polite"></p></div>
 <div class="tool-group"><div class="tool-label">Daily reminder</div><div class="tool-card" style="padding:16px"><select id="mokiWellbeingLimit" style="width:100%;padding:12px;background:#fff;color:#111"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select><p>အသုံးပြုချိန် ပြည့်ပါက သတိပေးမည်။ App ကို ပိတ်ထားချိန် မတွက်ပါ။</p></div></div>
@@ -785,7 +789,13 @@ document.addEventListener('visibilitychange',tickMokiWellbeing);
 $('mokiWellbeingLimit').onchange=()=>{if(!user)return;const k=mokiWellbeingKeys();if(!mokiWellbeingWrite(k.limit,Number($('mokiWellbeingLimit').value)))alert('Device storage unavailable');renderMokiWellbeing()};
 $('mokiSettingFamily').onclick=()=>alert('Family Pairing ကို မိသားစုဝင်နှစ်ဖက်၏ သဘောတူညီချက်နှင့် parent-child permission model မပြီးမချင်း မဖွင့်ထားပါ။');
 $('mokiSettingAccount').onclick=()=>{switchTab('profile');$('editFields').classList.remove('hidden')};
-$('mokiSettingSecurity').onclick=()=>{switchTab('profile');$('blockedUsers').click()};
+$('mokiSettingSecurity').onclick=()=>switchTab('mokiSecurityPage');
+$('mokiSecurityBack').onclick=()=>switchTab('mokiSettingsPage');
+$('mokiSecurityBlocked').onclick=()=>{switchTab('profile');$('blockedUsers').click()};
+$('mokiSecurityPrivacy').onclick=()=>switchTab('mokiSettingsPage');
+async function loadMokiSecurity(){const uid=user?.id;if(!uid)return;$('mokiSecurityEmail').textContent='Email: '+(user.email||'Not available');$('mokiSecurityVerified').textContent='Email verification: '+(user.email_confirmed_at?'Verified':'Not verified');$('mokiSecurityProvider').textContent='Sign-in provider: '+(user.app_metadata?.provider||'Unknown');$('mokiSecurityPush').textContent='Notifications: '+('Notification' in window?Notification.permission:'Not supported');for(const [name,id] of [['camera','mokiSecurityCamera'],['microphone','mokiSecurityMic']]){let state='Check device settings';try{state=(await navigator.permissions.query({name})).state}catch{}if(user?.id!==uid)return;$(id).textContent=name+': '+state}}
+$('mokiSecurityRefresh').onclick=()=>void loadMokiSecurity();
+$('mokiSecurityLogoutOthers').onclick=async()=>{const uid=user?.id;if(!uid||!confirm('အခြားစက်များရှိ session များကို sign out လုပ်မည်။ ဒီစက်တွင် ဆက်လက် login ဝင်ထားမည်။'))return;const b=$('mokiSecurityLogoutOthers');b.disabled=true;try{const {error}=await client.auth.signOut({scope:'others'});if(error)throw error;if(user?.id===uid)$('mokiSecurityStatus').textContent='Other refresh sessions revoked. Existing access tokens may remain valid until expiry.'}catch(e){if(user?.id===uid)$('mokiSecurityStatus').textContent='Sign out failed: '+e.message}finally{b.disabled=false}};
 $('mokiSettingShare').onclick=()=>$('profileShare').click();
 $('mokiSettingCloseFriends').onclick=()=>{const p=$('mokiCloseFriendsPanel');p.hidden=!p.hidden;if(!p.hidden)void loadMokiCloseFriends()};
 ['mokiPrivateAccount','mokiLiveComments','mokiPersonalizedContent'].forEach(id=>$(id).onchange=()=>void saveMokiSettings());
@@ -1085,7 +1095,7 @@ window.addEventListener('online',updateMokiInboxConnection);
 window.addEventListener('offline',updateMokiInboxConnection);
 
 function switchTab(name,updateUrl=true,load=true){
- const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage','mokiOfflinePage','mokiActivityPage','mokiMiniAppsPage','mokiWellbeingPage'];
+ const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage','mokiOfflinePage','mokiActivityPage','mokiMiniAppsPage','mokiWellbeingPage','mokiSecurityPage'];
  if(!allowed.includes(name))name='feed';
  document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));
  $(name).classList.remove('hidden');
@@ -1093,7 +1103,7 @@ function switchTab(name,updateUrl=true,load=true){
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  clearMokiOfflinePage();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
- if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiWellbeingPage')renderMokiWellbeing();
+ if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
