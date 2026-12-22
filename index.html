@@ -62,6 +62,7 @@ function mokiClearChatDraft(uid,peer,id){
  try{const current=mokiReadChatDraft(uid,peer);if(current&&(!id||current.id===id))localStorage.removeItem(mokiChatDraftKey(uid,peer))}catch(error){console.warn('Moki draft cleanup failed:',error)}
 }
 function mokiRestoreChatDraft(uid,peer,isGroup){
+ $('chatUploadStatus').textContent='';
  const draft=mokiReadChatDraft(uid,peer);
  if(draft&&draft.isGroup===!!isGroup){$('messageText').value=draft.content;$('chatUploadStatus').textContent='သိမ်းထားသော မပို့ရသေးသည့်စာကို ပြန်ယူထားပါသည်။ Send ကိုနှိပ်ပြီး ပြန်ပို့နိုင်ပါသည်။'}
 }
