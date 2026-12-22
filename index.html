@@ -41,7 +41,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null;const mokiOnlineUsers=new Set();
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=350*1024*1024;
@@ -331,10 +331,18 @@ async function loadNotifications(){
  $('alertBadge').textContent=count?'('+count+')':'';
  $('notifications').innerHTML=rows.map(x=>'<div class="notice">'+(!x.read_at?'🔔 ':'')+esc(x.message)+'<div><small>'+time(x.created_at)+'</small></div></div>').join('')||'<small>Notification မရှိသေးပါ။</small>';
 }
-function showMokiBrowserNotification(row){
- if(!row||!('Notification' in window)||Notification.permission!=='granted')return;
- if(document.visibilityState==='visible')return;
- try{new Notification('Moki', {body:String(row.message||'Notification အသစ်ရရှိသည်။').slice(0,180),tag:'moki-'+String(row.id||Date.now())})}catch(e){console.warn('Moki browser notification:',e)}
+async function registerMokiServiceWorker(){
+ if(!('serviceWorker' in navigator)||!window.isSecureContext)return null;
+ try{mokiServiceWorkerRegistration=await navigator.serviceWorker.register('./sw.js');return mokiServiceWorkerRegistration}catch(e){console.warn('Moki service worker:',e);return null}
+}
+async function showMokiBrowserNotification(row){
+ if(!row||!('Notification' in window)||Notification.permission!=='granted'||document.visibilityState==='visible')return;
+ const options={body:String(row.message||'Notification အသစ်ရရှိသည်။').slice(0,180),tag:'moki-'+String(row.id||Date.now()),data:{url:'./#alerts'}};
+ try{
+  const registration=mokiServiceWorkerRegistration||await registerMokiServiceWorker();
+  if(registration?.showNotification){await registration.showNotification('Moki',options);return}
+  new Notification('Moki',options);
+ }catch(e){console.warn('Moki browser notification:',e)}
 }
 async function enableMokiBrowserNotifications(){
  const status=$('browserNotificationStatus');
@@ -342,6 +350,7 @@ async function enableMokiBrowserNotifications(){
  if(!window.isSecureContext){status.textContent='HTTPS လိုအပ်ပါသည်။';return}
  try{
   const permission=await Notification.requestPermission();
+  if(permission==='granted')await registerMokiServiceWorker();
   status.textContent=permission==='granted'?'Browser Notification ခွင့်ပြုထားပါပြီ။ App ဖွင့်ထားပြီး နောက်ခံသို့ထားချိန်တွင် စမ်းသပ်နိုင်ပါသည်။':permission==='denied'?'Notification ကို ပိတ်ထားသည်။ Browser Settings မှ ပြန်ဖွင့်ပါ။':'ခွင့်ပြုချက် မပေးရသေးပါ။';
  }catch(e){status.textContent='Notification ဖွင့်မရပါ: '+(e.message||e)}
 }
