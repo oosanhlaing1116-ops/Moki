@@ -325,6 +325,26 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <h3>Gift History · Latest 50</h3><div id="mokiStudioGiftHistory">Loading…</div>
   <p style="font-size:12px;color:#777">Cash conversion and withdrawals are disabled until a verified real-money payout provider is approved and connected.</p>
  </div>
+ <div class="tool-card" style="padding:16px;margin:12px 0">
+  <h3>Creator payout verification</h3>
+  <p style="font-size:13px;color:#666">Choose your legal account type. Moki will not collect NRIC, passport, card or bank account details here. Identity and payout details must be verified securely by an approved payment provider.</p>
+  <label for="mokiPayoutCreatorType">Creator type</label>
+  <select id="mokiPayoutCreatorType" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;color:#111;margin:6px 0 12px">
+   <option value="individual">Individual creator</option><option value="business">Registered business</option>
+  </select>
+  <label for="mokiPayoutLegalName">Legal full name / representative name</label>
+  <input id="mokiPayoutLegalName" maxlength="160" autocomplete="name" placeholder="Name as shown on official documents" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
+  <div id="mokiPayoutBusinessFields" class="hidden">
+   <label for="mokiPayoutBusinessName">Registered business name</label>
+   <input id="mokiPayoutBusinessName" maxlength="180" autocomplete="organization" placeholder="Business name" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
+   <label for="mokiPayoutBusinessReg">SSM / business registration number</label>
+   <input id="mokiPayoutBusinessReg" maxlength="80" placeholder="Registration number" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
+  </div>
+  <p style="font-size:12px;color:#777">မှတ်ချက် — Malaysia ရှိ Payment Provider အချို့က Individual Creator များအတွက် SSM Sole Proprietor မှတ်ပုံတင်ထားရန် လိုအပ်နိုင်သည်။ Provider အတည်ပြုပြီးမှ KYC/Payout ဆက်ဖွင့်မည်။</p>
+  <button id="mokiPayoutProfileSave" type="button" style="width:100%">Save payout profile</button>
+  <p id="mokiPayoutProfileStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Payout verification has not started.</p>
+  <p id="mokiPayoutProfileProvider" style="font-size:12px;color:#777">Payment provider: not selected · Withdrawals disabled</p>
+ </div>
 <div class="tool-card" style="padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center"><div><strong id="mokiStudioPosts">—</strong><p>Posts</p></div><div><strong id="mokiStudioVideos">—</strong><p>Videos</p></div><div><strong id="mokiStudioOther">—</strong><p>Other posts</p></div></div>
 <div class="tool-group"><div class="tool-label">Create</div><div class="tool-card"><button class="tool-row" id="mokiStudioCreate">＋ Create post ›</button><button class="tool-row" id="mokiStudioLive">◉ LIVE ›</button><button class="tool-row" id="mokiStudioManage">▤ Manage posts ›</button></div></div>
 <div class="tool-group"><div class="tool-label">Audience & engagement</div><div class="tool-card" style="padding:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div><strong id="mokiStudioFollowers">—</strong><p>Followers</p></div><div><strong id="mokiStudioLikes">—</strong><p>Likes</p></div><div><strong id="mokiStudioComments">—</strong><p>Comments</p></div></div><p id="mokiStudioEngagementStatus">Engagement on latest 100 posts.</p></div><div class="tool-group"><div class="tool-label">Publishing activity · last 7 days</div><div class="tool-card" style="padding:14px"><strong id="mokiStudioWeekTotal">—</strong><div id="mokiStudioWeekChart"></div><p class="tool-note">Published posts, not views or audience reach.</p></div></div><div class="tool-group"><div class="tool-label">Recent posts</div><div class="tool-card" id="mokiStudioRecent" style="padding:12px"></div></div><button class="tool-row" id="mokiStudioRefresh">Refresh dashboard ›</button></section><section id="mokiSecurityPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
@@ -832,6 +852,50 @@ $('mokiStudioLive').onclick=()=>{switchTab('upload');$('mokiLivePanel').hidden=f
 $('mokiStudioManage').onclick=()=>switchTab('profile');
 $('mokiStudioRefresh').onclick=()=>void loadMokiStudio();
 $('mokiStudioMoneyRefresh').onclick=()=>void loadMokiStudioEarnings();
+$('mokiPayoutCreatorType').onchange=()=>syncMokiPayoutType();
+$('mokiPayoutProfileSave').onclick=()=>void saveMokiPayoutProfile();
+function syncMokiPayoutType(){
+ const business=$('mokiPayoutCreatorType').value==='business';
+ $('mokiPayoutBusinessFields').classList.toggle('hidden',!business);
+ $('mokiPayoutBusinessName').required=business;$('mokiPayoutBusinessReg').required=business;
+}
+async function loadMokiPayoutProfile(){
+ const uid=user?.id,status=$('mokiPayoutProfileStatus');if(!uid)return;
+ status.textContent='Loading payout profile…';
+ try{
+  const {data,error}=await client.rpc('moki_get_creator_payout_profile');if(error)throw error;
+  if(user?.id!==uid||$('mokiStudioPage').classList.contains('hidden'))return;
+  const p=data||{};
+  if(p.exists){
+   $('mokiPayoutCreatorType').value=p.creator_type||'individual';
+   $('mokiPayoutLegalName').value=p.legal_name||'';
+   $('mokiPayoutBusinessName').value=p.business_name||'';
+   syncMokiPayoutType();
+   $('mokiPayoutProfileStatus').textContent='Verification: '+(p.verification_status||p.onboarding_status||'pending')+'. Payouts remain disabled until provider approval.';
+   $('mokiPayoutProfileProvider').textContent='Provider: '+(p.provider||'not selected')+' · Payouts enabled: '+(p.payouts_enabled?'Yes':'No');
+  }else{
+   $('mokiPayoutProfileStatus').textContent='No payout profile submitted yet.';
+   $('mokiPayoutProfileProvider').textContent='Payment provider: not selected · Withdrawals disabled';
+  }
+ }catch(e){if(user?.id===uid)status.textContent='Unable to load payout profile: '+e.message}
+}
+async function saveMokiPayoutProfile(){
+ const uid=user?.id,status=$('mokiPayoutProfileStatus');if(!uid){status.textContent='Sign in required';return}
+ const type=$('mokiPayoutCreatorType').value,legal=$('mokiPayoutLegalName').value.trim();
+ const business=$('mokiPayoutBusinessName').value.trim(),reg=$('mokiPayoutBusinessReg').value.trim();
+ if(!legal){status.textContent='Enter your legal name.';return}
+ if(type==='business'&&(!business||!reg)){status.textContent='Enter registered business name and registration number.';return}
+ const button=$('mokiPayoutProfileSave');button.disabled=true;status.textContent='Saving securely…';
+ try{
+  const {data,error}=await client.rpc('moki_submit_creator_payout_profile',{p_creator_type:type,p_legal_name:legal,p_business_name:type==='business'?business:null,p_business_registration_number:type==='business'?reg:null});
+  if(error)throw error;if(user?.id!==uid)return;
+  status.textContent='Profile saved. Provider verification is still pending; real-money withdrawals are not enabled yet.';
+  $('mokiPayoutProfileProvider').textContent='Provider: pending selection · Payouts enabled: No';
+  await loadMokiPayoutProfile();
+ }catch(e){if(user?.id===uid)status.textContent='Could not save payout profile: '+e.message}
+ finally{button.disabled=false}
+}
+
 async function loadMokiStudioEarnings(){
  const uid=user?.id,host=$('mokiStudioGiftHistory'),status=$('mokiStudioMoneyStatus');
  if(!uid){status.textContent='Sign in required';return}
@@ -1269,7 +1333,7 @@ function switchTab(name,updateUrl=true,load=true){
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  clearMokiPaymentHistory();clearMokiOfflinePage();clearMokiStudio();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
- if(name==='mokiRevenuePage'){$('mokiRevenueCoins').textContent=$('coins').textContent||'0';renderMokiRevenue();void loadMokiPaymentHistory();const paymentReturn=new URL(location.href).searchParams.get('moki_checkout');if(paymentReturn==='success')$('mokiTestVerify').click();else if(paymentReturn==='cancel')$('mokiTestPaymentStatus').textContent='Test checkout canceled.'}if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage')void loadMokiStudio();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
+ if(name==='mokiRevenuePage'){$('mokiRevenueCoins').textContent=$('coins').textContent||'0';renderMokiRevenue();void loadMokiPaymentHistory();const paymentReturn=new URL(location.href).searchParams.get('moki_checkout');if(paymentReturn==='success')$('mokiTestVerify').click();else if(paymentReturn==='cancel')$('mokiTestPaymentStatus').textContent='Test checkout canceled.'}if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage'){void loadMokiStudio();void loadMokiPayoutProfile();}if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveViewerStreamId)void mokiLiveLeave();if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
