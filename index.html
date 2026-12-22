@@ -358,6 +358,10 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <input id="mokiPayoutBankNumber" type="password" inputmode="numeric" autocomplete="off" maxlength="17" placeholder="5–17 digits" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
   <button id="mokiPayoutBankRegister" type="button" style="width:100%">Verify bank account securely</button>
   <p id="mokiPayoutBankStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Bank verification has not started. Payouts remain disabled.</p>
+  <button id="mokiPayoutBankRefresh" type="button" style="width:100%;margin-top:8px">Refresh CHIP bank verification</button>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin:12px 0"><input id="mokiPayoutBankConfirm" type="checkbox" style="width:auto;margin-top:3px"><span>I confirm the bank-verified account holder name shown above is correct and belongs to me / my registered business.</span></label>
+  <button id="mokiPayoutBankConfirmSave" type="button" disabled style="width:100%;opacity:.55">Confirm bank account holder</button>
+  <p id="mokiPayoutBankConfirmStatus" role="status" style="font-size:12px;color:#666">Confirmation is required before withdrawal approval.</p>
   <hr style="border:0;border-top:1px solid #eee;margin:16px 0">
   <h3>Creator earnings &amp; withdrawals · MYR</h3>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -879,6 +883,30 @@ $('mokiStudioRefresh').onclick=()=>void loadMokiStudio();
 $('mokiStudioMoneyRefresh').onclick=()=>void loadMokiStudioEarnings();
 $('mokiPayoutCreatorType').onchange=()=>syncMokiPayoutType();
 $('mokiPayoutProfileSave').onclick=()=>void saveMokiPayoutProfile();
+$('mokiPayoutBankRefresh').onclick=()=>void refreshMokiPayoutBank();
+$('mokiPayoutBankConfirm').onchange=()=>{$('mokiPayoutBankConfirmSave').disabled=!$('mokiPayoutBankConfirm').checked;$('mokiPayoutBankConfirmSave').style.opacity=$('mokiPayoutBankConfirm').checked?'1':'.55'};
+$('mokiPayoutBankConfirmSave').onclick=()=>void confirmMokiPayoutBankHolder();
+async function refreshMokiPayoutBank(){
+ const uid=user?.id,status=$('mokiPayoutBankStatus');if(!uid){status.textContent='Sign in required';return}
+ status.textContent='Checking verification status with CHIP…';
+ try{
+  const {data,error}=await client.functions.invoke('moki-chip-bank-status',{body:{}});
+  if(error)throw error;if(user?.id!==uid)return;
+  status.textContent=data.bank_status==='verified'?'Bank verified by CHIP · '+(data.bank_holder_name||'Holder confirmed')+'. Please confirm the name below.':data.bank_status==='rejected'?'Bank verification rejected: '+(data.rejection_reason||'Check your details.'): 'CHIP bank verification: '+data.bank_status+'.';
+  if(data.bank_status==='verified')$('mokiPayoutBankConfirm').disabled=false;
+  await loadMokiPayoutProfile();
+ }catch(e){if(user?.id===uid)status.textContent='Could not refresh CHIP verification: '+(e.message||'Please retry later.')}
+}
+async function confirmMokiPayoutBankHolder(){
+ const uid=user?.id,status=$('mokiPayoutBankConfirmStatus');if(!uid||!$('mokiPayoutBankConfirm').checked){status.textContent='Tick the confirmation box first.';return}
+ const button=$('mokiPayoutBankConfirmSave');button.disabled=true;status.textContent='Saving confirmation…';
+ try{
+  const {error}=await client.rpc('moki_confirm_creator_bank_holder',{p_confirm:true});if(error)throw error;
+  if(user?.id!==uid)return;status.textContent='Bank holder confirmation saved. Payout approval is still required.';
+  await loadMokiPayoutProfile();
+ }catch(e){if(user?.id===uid)status.textContent='Could not save confirmation: '+e.message}
+ finally{button.disabled=!$('mokiPayoutBankConfirm').checked}
+}
 $('mokiPayoutBankRegister').onclick=()=>void registerMokiPayoutBank();
 async function registerMokiPayoutBank(){
  const uid=user?.id,status=$('mokiPayoutBankStatus');if(!uid){status.textContent='Sign in required';return}
@@ -952,7 +980,12 @@ async function loadMokiPayoutProfile(){
    $('mokiPayoutBankStatus').textContent=p.bank_status==='verified'?'Bank verified · '+(p.bank_holder_name||'Name confirmed')+' · ending '+(p.bank_last4||'••••')+'. Payouts still require Moki/CHIP approval.':p.bank_status&&p.bank_status!=='not_added'?'Bank verification: '+p.bank_status+' · ending '+(p.bank_last4||'••••')+'.':'Bank verification has not started. Payouts remain disabled.';
    if(p.bank_code)$('mokiPayoutBankCode').value=p.bank_code;
    if(p.bank_holder_name)$('mokiPayoutBankHolder').value=p.bank_holder_name;
-   const canRequest=Boolean(p.payouts_enabled&&p.verification_status==='verified'&&p.bank_status==='verified');
+   $('mokiPayoutBankConfirm').checked=Boolean(p.bank_holder_confirmed);
+   $('mokiPayoutBankConfirm').disabled=p.bank_status!=='verified'||Boolean(p.bank_holder_confirmed);
+   $('mokiPayoutBankConfirmSave').disabled=!$('mokiPayoutBankConfirm').checked||p.bank_status!=='verified';
+   $('mokiPayoutBankConfirmSave').style.opacity=$('mokiPayoutBankConfirmSave').disabled?'.55':'1';
+   $('mokiPayoutBankConfirmStatus').textContent=p.bank_holder_confirmed?'Bank holder name confirmed.':'Confirm the bank-verified holder name to continue.';
+   const canRequest=Boolean(p.payouts_enabled&&p.verification_status==='verified'&&p.bank_status==='verified'&&p.bank_holder_confirmed);
    $('mokiPayoutRequest').disabled=!canRequest;
    $('mokiPayoutRequest').style.opacity=canRequest?'1':'.55';
    $('mokiPayoutRequest').textContent=canRequest?'Request withdrawal':'Request withdrawal · Locked until approval';
