@@ -81,7 +81,7 @@ async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
-  $('auth').classList.remove('hidden');$('app').classList.add('hidden');
+  $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
   return;
  }
