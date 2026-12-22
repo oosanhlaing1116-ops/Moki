@@ -1333,7 +1333,7 @@ async function mokiLiveJoin(item){
   mokiLiveViewerId=item.host_id;mokiLiveViewerStreamId=item.id;
   const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveViewerPc=pc;
   mokiLiveIceQueues.set('viewer',[]);
-  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))void mokiLiveLeave()};
+  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(mokiLiveViewerPc===pc&&['failed','closed'].includes(pc.connectionState))void mokiLiveLeave()};
   pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(console.warn)};
   const channel=client.channel('moki-live-viewer-'+item.id+'-'+user.id)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new));
