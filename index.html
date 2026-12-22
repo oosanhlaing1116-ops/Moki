@@ -1004,7 +1004,7 @@ async function loadMokiAdminPayoutQueue(){
   [['all','All statuses'],['requested','Requested'],['approved','Approved'],['processing','Processing'],['completed','Completed'],['paid','Paid'],['failed','Failed'],['rejected','Rejected']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;statusFilter.append(option)});
   const sortFilter=document.createElement('select');sortFilter.setAttribute('aria-label','Sort payout requests');sortFilter.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#111';
   [['oldest','Oldest first'],['newest','Newest first'],['largest','Largest amount'],['smallest','Smallest amount']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;sortFilter.append(option)});
-  toolbar.append(search,statusFilter,sortFilter);toolbar.style.gridTemplateColumns='minmax(0,1fr) minmax(120px,180px)';host.append(toolbar);
+  sortFilter.style.gridColumn='1 / -1';toolbar.append(search,statusFilter,sortFilter);toolbar.style.gridTemplateColumns='minmax(0,1fr) minmax(120px,180px)';host.append(toolbar);
   const resultCount=document.createElement('small');resultCount.style.cssText='display:block;color:#666;margin:6px 0';host.append(resultCount);
   const payoutCards=[];
   rows.forEach(row=>{
@@ -1054,7 +1054,7 @@ async function loadMokiAdminPayoutQueue(){
     const delta=new Date(a.dataset.requested).getTime()-new Date(b.dataset.requested).getTime();
     return sortFilter.value==='newest'?-delta:delta;
    });
-   sorted.forEach(card=>host.insertBefore(card,resultCount.nextSibling));
+   sorted.slice().reverse().forEach(card=>host.insertBefore(card,resultCount.nextSibling));
   };
   search.addEventListener('input',applyQueueFilters);statusFilter.addEventListener('change',applyQueueFilters);sortFilter.addEventListener('change',applyQueueFilters);applyQueueFilters();
   await loadMokiPayoutAuditHistory();
