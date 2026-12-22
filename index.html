@@ -381,6 +381,8 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <div id="mokiPayoutAdminPanel" class="hidden" style="margin-top:18px;border-top:1px solid #ddd;padding-top:14px">
    <h3>Moki Admin · Creator payout review</h3>
    <div id="mokiPayoutAdminReadiness" style="font-size:13px;padding:10px;background:#f5f5f5;border-radius:10px;margin:10px 0">Loading platform payout readiness…</div>
+   <button id="mokiPayoutStagingToggle" type="button" style="width:100%;margin:6px 0">Enable staging payout tests</button>
+   <p id="mokiPayoutStagingStatus" role="status" style="font-size:12px;color:#666">Staging tests are disabled by default. CHIP staging secrets are also required.</p>
    <button id="mokiPayoutAdminRefresh" type="button" style="width:100%">Refresh payout queue</button>
    <div id="mokiPayoutAdminQueue" style="margin-top:12px;font-size:13px"></div>
   </div>
@@ -953,13 +955,17 @@ async function loadMokiAdminPayoutQueue(){
   if(queue.error)throw queue.error;if(readiness.error)throw readiness.error;
   if(user?.id!==uid)return;
   $('mokiPayoutAdminPanel').classList.remove('hidden');
-  const r=readiness.data||{},ready=!!r.creator_payouts_enabled;
+  const r=readiness.data||{},ready=!!r.creator_payouts_enabled,staging=!!r.staging_payouts_enabled;
   $('mokiPayoutAdminReadiness').textContent='Real-money creator payouts: '+(ready?'ENABLED':'LOCKED')+
    ' · CHIP Send: '+String(r.chip_send_merchant_status||'not_started')+
    ' · Payout model: '+String(r.creator_payout_model_status||'not_approved')+
    ' · Payout webhook: '+(r.payout_webhook_verified?'verified':'not verified')+
    ' · Platform coin payments: '+(r.live_payments_enabled?'enabled':'disabled')+
-   (ready?'':' · Approvals and transfers remain blocked until all requirements are approved.');
+   ' · Staging payout tests: '+(staging?'ENABLED':'disabled');
+  $('mokiPayoutStagingToggle').textContent=staging?'Disable staging payout tests':'Enable staging payout tests';
+  $('mokiPayoutStagingStatus').textContent=staging
+   ?'Database staging switch is ON. The Edge Function separately requires CHIP_SEND_ENV=staging and MOKI_CHIP_SEND_STAGING_PAYOUTS_ENABLED=true.'
+   :'Staging transfers are disabled. Enabling this switch does not enable live payouts.';
   host.replaceChildren();
   const rows=Array.isArray(queue.data)?queue.data:[];
   if(!rows.length){host.textContent='No payout requests in the review queue.';return}
@@ -970,16 +976,59 @@ async function loadMokiAdminPayoutQueue(){
    card.append(title,meta);
    if(row.status==='requested'){
     const reason=document.createElement('input');reason.placeholder='Reason required to reject';reason.maxLength=500;reason.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin:6px 0';
-    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px';
-    const approve=document.createElement('button');approve.type='button';approve.textContent='Approve request';approve.disabled=!ready;approve.title=ready?'':'Platform payout readiness is locked';
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+    const approve=document.createElement('button');approve.type='button';approve.textContent='Approve live payout';approve.disabled=!ready;approve.title=ready?'':'Live payout readiness is locked';
     approve.onclick=()=>void reviewMokiPayout(row.id,'approve','');
+    const stagingApprove=document.createElement('button');stagingApprove.type='button';stagingApprove.textContent='Approve staging test';stagingApprove.disabled=!staging;
+    stagingApprove.onclick=()=>void approveMokiStagingPayout(row.id);
     const reject=document.createElement('button');reject.type='button';reject.textContent='Reject & release funds';reject.onclick=()=>{if(!reason.value.trim()){reason.focus();return}void reviewMokiPayout(row.id,'reject',reason.value.trim())};
-    actions.append(approve,reject);card.append(reason,actions);
+    actions.append(approve,stagingApprove,reject);card.append(reason,actions);
+   } else if(row.status==='approved'&&staging){
+    const send=document.createElement('button');send.type='button';send.textContent='Send staging test payout';send.onclick=()=>void runMokiChipStagingPayout(row.id,'submit');card.append(send);
+   } else if(row.status==='processing'&&row.provider_payout_id&&staging){
+    const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Refresh CHIP transfer status';refresh.onclick=()=>void runMokiChipStagingPayout(row.id,'refresh');card.append(refresh);
+   } else if(row.status==='processing'&&staging){
+    const note=document.createElement('small');note.textContent='Transfer outcome unknown or submission failed. Reconcile in CHIP before any retry.';card.append(note);
    }
+   if(row.provider_transfer_state){const transfer=document.createElement('small');transfer.style.display='block';transfer.textContent='CHIP state: '+row.provider_transfer_state+(row.provider_receipt_url?' · Receipt available':'');card.append(transfer)}
    host.append(card);
   });
  }catch(e){if(user?.id===uid){$('mokiPayoutAdminPanel').classList.add('hidden');host.textContent='Admin access is not available for this account.'}}
 }
+async function approveMokiStagingPayout(id){
+ const uid=user?.id;if(!uid)return;
+ try{
+  const {data,error}=await client.rpc('moki_admin_approve_staging_creator_payout',{p_request_id:id});
+  if(error)throw error;
+  if(user?.id!==uid)return;
+  $('mokiPayoutStagingStatus').textContent='Approved for CHIP STAGING only. No production transfer is possible through this function.';
+  await loadMokiAdminPayoutQueue();
+ }catch(e){$('mokiPayoutStagingStatus').textContent='Staging approval failed: '+e.message}
+}
+async function runMokiChipStagingPayout(id,action){
+ const uid=user?.id;if(!uid)return;
+ const buttons=$('mokiPayoutAdminQueue').querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+ $('mokiPayoutStagingStatus').textContent=action==='submit'?'Submitting payout to CHIP staging…':'Refreshing CHIP staging transfer status…';
+ try{
+  const {data,error}=await client.functions.invoke('moki-chip-send-payout',{body:{action,request_id:id}});
+  if(error)throw error;
+  if(user?.id!==uid)return;
+  $('mokiPayoutStagingStatus').textContent='CHIP staging state: '+String(data?.provider_state||'updated')+'. No real funds were moved.';
+  await loadMokiAdminPayoutQueue();await loadMokiPayoutSummary();
+ }catch(e){if(user?.id===uid)$('mokiPayoutStagingStatus').textContent='CHIP staging action failed: '+e.message+' Check CHIP Control before retrying.'}
+ finally{if(user?.id===uid)await loadMokiAdminPayoutQueue()}
+}
+$('mokiPayoutStagingToggle').onclick=async()=>{
+ const uid=user?.id;if(!uid)return;
+ const button=$('mokiPayoutStagingToggle');button.disabled=true;
+ try{
+  const {data,error}=await client.rpc('moki_admin_set_staging_payouts_enabled',{p_enabled:button.textContent.startsWith('Enable')});
+  if(error)throw error;
+  $('mokiPayoutStagingStatus').textContent=data?.staging_payouts_enabled?'Staging switch enabled in database. CHIP staging secrets are still required.':'Staging switch disabled.';
+  await loadMokiAdminPayoutQueue();
+ }catch(e){$('mokiPayoutStagingStatus').textContent='Could not change staging mode: '+e.message}
+ finally{button.disabled=false}
+};
 async function reviewMokiPayout(id,action,reason){
  const uid=user?.id;if(!uid)return;
  try{
