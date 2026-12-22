@@ -344,6 +344,20 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <button id="mokiPayoutProfileSave" type="button" style="width:100%">Save payout profile</button>
   <p id="mokiPayoutProfileStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Payout verification has not started.</p>
   <p id="mokiPayoutProfileProvider" style="font-size:12px;color:#777">Payment provider: not selected · Withdrawals disabled</p>
+  <hr style="border:0;border-top:1px solid #eee;margin:16px 0">
+  <h3>Verify Malaysian bank account · CHIP Send</h3>
+  <p style="font-size:12px;color:#777">Bank account number is sent directly to Moki's secure server and CHIP Send for verification. Moki stores only the provider reference, bank name, and last 4 digits — not the full account number.</p>
+  <label for="mokiPayoutBankHolder">Bank account holder name</label>
+  <input id="mokiPayoutBankHolder" maxlength="160" autocomplete="off" placeholder="Exact name registered with bank" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
+  <label for="mokiPayoutBankCode">Bank</label>
+  <select id="mokiPayoutBankCode" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;color:#111;margin:6px 0 12px">
+   <option value="">Choose bank</option>
+   <option value="MBBEMYKL">Maybank</option><option value="CIBBMYKL">CIMB Bank</option><option value="PBBEMYKL">Public Bank</option><option value="RHBBMYKL">RHB Bank</option><option value="HLBBMYKL">Hong Leong Bank</option><option value="BIMBMYKL">Bank Islam</option><option value="ABBEMYKL">Affin Bank</option><option value="ARBKMYKL">AmBank</option><option value="OCBCMYKL">OCBC Bank</option><option value="HBMBMYKL">HSBC Bank Malaysia</option><option value="SCBLMYKX">Standard Chartered</option><option value="UOVBMYKL">UOB Malaysia</option><option value="BSNAMYK1">Bank Simpanan Nasional</option><option value="AGOBMYKL">Agrobank</option><option value="BKRMMYKL">Bank Rakyat</option><option value="BMMBMYKL">Bank Muamalat</option><option value="KFHOMYKL">Kuwait Finance House</option><option value="AFBQMYKL">MBSB Bank</option><option value="GXSPMYKL">GXBank</option><option value="BOBEMYK2">Boost Bank</option><option value="TNGDMYNB">Touch 'n Go eWallet</option><option value="PHBMMYKL">Affin Bank</option><option value="MFBBMYKL">Alliance Bank</option><option value="BKCHMYKL">Bank of China</option><option value="ICBKMYKL">ICBC Malaysia</option><option value="CITIMYKL">Citibank</option><option value="DEUTMYKL">Deutsche Bank</option><option value="BNPAMYKL">BNP Paribas</option><option value="BOTKMYKX">MUFG Bank</option><option value="MHCBMYKA">Mizuho Bank</option><option value="CHASMYKX">J.P. Morgan</option><option value="BOFAMY2X">Bank of America</option><option value="PCBCMYKL">China Construction Bank</option><option value="FNXSMYNB">Finexus</option><option value="RJHIMYKL">Al Rajhi Bank</option><option value="SCCHMYKL">RYT Bank</option><option value="ACDBMYK2">AEON Bank</option><option value="SMBCMYKL">SMBC</option>
+  </select>
+  <label for="mokiPayoutBankNumber">Bank account number</label>
+  <input id="mokiPayoutBankNumber" type="password" inputmode="numeric" autocomplete="off" maxlength="17" placeholder="5–17 digits" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
+  <button id="mokiPayoutBankRegister" type="button" style="width:100%">Verify bank account securely</button>
+  <p id="mokiPayoutBankStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Bank verification has not started. Payouts remain disabled.</p>
  </div>
 <div class="tool-card" style="padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center"><div><strong id="mokiStudioPosts">—</strong><p>Posts</p></div><div><strong id="mokiStudioVideos">—</strong><p>Videos</p></div><div><strong id="mokiStudioOther">—</strong><p>Other posts</p></div></div>
 <div class="tool-group"><div class="tool-label">Create</div><div class="tool-card"><button class="tool-row" id="mokiStudioCreate">＋ Create post ›</button><button class="tool-row" id="mokiStudioLive">◉ LIVE ›</button><button class="tool-row" id="mokiStudioManage">▤ Manage posts ›</button></div></div>
@@ -854,6 +868,24 @@ $('mokiStudioRefresh').onclick=()=>void loadMokiStudio();
 $('mokiStudioMoneyRefresh').onclick=()=>void loadMokiStudioEarnings();
 $('mokiPayoutCreatorType').onchange=()=>syncMokiPayoutType();
 $('mokiPayoutProfileSave').onclick=()=>void saveMokiPayoutProfile();
+$('mokiPayoutBankRegister').onclick=()=>void registerMokiPayoutBank();
+async function registerMokiPayoutBank(){
+ const uid=user?.id,status=$('mokiPayoutBankStatus');if(!uid){status.textContent='Sign in required';return}
+ const holder=$('mokiPayoutBankHolder').value.trim(),bank=$('mokiPayoutBankCode').value,number=$('mokiPayoutBankNumber').value.replace(/\\s+/g,'');
+ if(!holder||!bank||!/^\\d{5,17}$/.test(number)){status.textContent='Enter the account holder name, bank and a valid 5–17 digit account number.';return}
+ const button=$('mokiPayoutBankRegister');button.disabled=true;status.textContent='Sending securely to CHIP for bank verification…';
+ try{
+  const {data,error}=await client.functions.invoke('moki-chip-send-bank',{body:{action:'register_bank_account',account_holder_name:holder,bank_code:bank,account_number:number}});
+  $('mokiPayoutBankNumber').value='';
+  if(error)throw error;
+  if(user?.id!==uid)return;
+  const state=data?.bank_status||'unknown';
+  status.textContent=state==='verified'?'Bank verified by CHIP. Confirm the bank-verified holder name: '+(data.bank_holder_name||holder)+'.':state==='rejected'?'Bank verification rejected: '+(data.rejection_reason||'Please check the details.'):'Bank verification status: '+state+'. Wait for CHIP verification before any payout.';
+  await loadMokiPayoutProfile();
+ }catch(e){if(user?.id===uid)status.textContent='Bank verification unavailable: '+(e.message||'Please retry later.')}
+ finally{button.disabled=false}
+}
+
 function syncMokiPayoutType(){
  const business=$('mokiPayoutCreatorType').value==='business';
  $('mokiPayoutBusinessFields').classList.toggle('hidden',!business);
@@ -873,6 +905,10 @@ async function loadMokiPayoutProfile(){
    syncMokiPayoutType();
    $('mokiPayoutProfileStatus').textContent='Verification: '+(p.verification_status||p.onboarding_status||'pending')+'. Payouts remain disabled until provider approval.';
    $('mokiPayoutProfileProvider').textContent='Provider: '+(p.provider||'not selected')+' · Payouts enabled: '+(p.payouts_enabled?'Yes':'No');
+   $('mokiPayoutBankStatus').textContent=p.bank_status==='verified'?'Bank verified · '+(p.bank_holder_name||'Name confirmed')+' · ending '+(p.bank_last4||'••••')+'. Payouts still require Moki/CHIP approval.':p.bank_status&&p.bank_status!=='not_added'?'Bank verification: '+p.bank_status+' · ending '+(p.bank_last4||'••••')+'.':'Bank verification has not started. Payouts remain disabled.';
+   if(p.bank_code)$('mokiPayoutBankCode').value=p.bank_code;
+   if(p.bank_holder_name)$('mokiPayoutBankHolder').value=p.bank_holder_name;
+
   }else{
    $('mokiPayoutProfileStatus').textContent='No payout profile submitted yet.';
    $('mokiPayoutProfileProvider').textContent='Payment provider: not selected · Withdrawals disabled';
