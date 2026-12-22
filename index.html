@@ -661,7 +661,7 @@ async function manageMokiGroup(){
  const names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name||p.username||'Moki user']));
  const mine=members.find(x=>x.user_id===uid),isAdmin=mine?.role==='admin';
  const summary=members.map((m,i)=>(i+1)+'. '+(names.get(m.user_id)||'Moki user')+(m.user_id===uid?' (You)':'')+(m.role==='admin'?' · Admin':'')).join('\n');
- const choices=isAdmin?'1. Rename group\n2. Add friend\n3. Remove member\n4. Leave group':'1. View members\n2. Leave group';
+ const choices=isAdmin?'1. Rename group\n2. Add friend\n3. Remove member\n4. Transfer admin\n5. Leave group':'1. View members\n2. Leave group';
  const action=prompt('👥 '+gr.data.name+'\nMembers ('+members.length+'):\n'+summary+'\n\n'+choices);
  if(action===null)return;
  if(isAdmin&&action.trim()==='1'){
@@ -693,7 +693,23 @@ async function manageMokiGroup(){
   if(r.error){alert(r.error.message);return}
   alert('Member ကို ဖယ်ရှားပြီးပါပြီ။');await loadMokiGroups();return;
  }
- const leaveChoice=isAdmin?'4':'2';
+ if(isAdmin&&action.trim()==='4'){
+  const candidates=members.filter(x=>x.user_id!==uid);
+  if(!candidates.length){alert('လွှဲပြောင်းပေးနိုင်မည့် Member မရှိသေးပါ။');return}
+  const pick=prompt('Admin အဖြစ် လွှဲပေးမည့် Member နံပါတ်ကို ရွေးပါ။\\n'+candidates.map((m,i)=>(i+1)+'. '+(names.get(m.user_id)||'Moki user')+(m.role==='admin'?' · Admin':'')).join('\\n'));
+  if(pick===null)return;
+  const index=Number(pick.trim())-1;
+  if(!Number.isInteger(index)||index<0||index>=candidates.length){alert('ရွေးချယ်မှု မှားနေပါတယ်။');return}
+  const target=candidates[index];
+  if(!confirm((names.get(target.user_id)||'ဒီ Member')+' ကို Group Admin အဖြစ် လွှဲပေးမှာ သေချာပါသလား။\\nလွှဲပြီးနောက် သင့်အကောင့်သည် Member ဖြစ်သွားပါမည်။'))return;
+  const r=await client.rpc('moki_manage_group',{p_group_id:gid,p_action:'transfer_admin',p_member_id:target.user_id});
+  if(r.error){alert(r.error.message);return}
+  alert('Group Admin အခွင့်အရေး လွှဲပြောင်းပြီးပါပြီ။');
+  await loadMokiGroups();
+  if(activeChat==='group:'+gid)await manageMokiGroup();
+  return;
+ }
+ const leaveChoice=isAdmin?'5':'2';
  if(action.trim()===leaveChoice){
   if(!confirm('ဒီ Group မှ ထွက်မှာ သေချာပါသလား။'))return;
   const r=await client.rpc('moki_manage_group',{p_group_id:gid,p_action:'leave'});
