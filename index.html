@@ -247,6 +247,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <p id="mokiLiveGiftStatus" aria-live="polite" style="font-size:12px;color:#ddd;margin:8px 0 0">LIVE ကြည့်ရှုသူအဖြစ် ဝင်ပြီးမှ Gift ပို့နိုင်ပါတယ်။ Test Coins သာ အသုံးပြုပါမယ်။</p>
   </div>
   <button id="mokiLeaveLive" type="button" hidden>Leave LIVE</button>
+  <button id="mokiReportLive" type="button" hidden>🚩 Report LIVE</button>
  </section>
  <div id="cameraEffectPanel" hidden>
   <div class="camera-panel-title"><b>Filters & Effects</b><button id="cameraEffectsClose" type="button">×</button></div>
@@ -2858,7 +2859,7 @@ async function mokiLiveJoin(item){
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
   if(!mokiLiveScreenActive(uid)||mokiLiveViewerPc!==pc)return;
   await mokiLiveSend(item.id,item.host_id,'join',{});$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='LIVE'
-  $('mokiLeaveLive').hidden=false;$('mokiLiveSendGift').disabled=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');void mokiLiveLoadGiftOptions();void mokiLiveRefreshGiftBalance();
+  $('mokiLeaveLive').hidden=false;$('mokiReportLive').hidden=false;$('mokiReportLive').disabled=false;$('mokiReportLive').textContent='🚩 Report LIVE';$('mokiLiveSendGift').disabled=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');void mokiLiveLoadGiftOptions();void mokiLiveRefreshGiftBalance();
  }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);if(mokiLiveViewerStreamId===item.id){if(mokiLiveViewerReconnectAttempts>0)mokiLiveScheduleViewerReconnect(item,'Reconnect failed');else await mokiLiveLeave()}}finally{mokiLiveJoining=false}
 }
 async function mokiLiveViewerSignal(row){
@@ -2893,7 +2894,7 @@ async function mokiLiveLeave(notify=true){
  if(channel)void client.removeChannel(channel).catch(()=>{});
  if(notify&&oldStream&&oldHost&&user)void mokiLiveSend(oldStream,oldHost,'leave',{}).catch(()=>{});
  mokiLiveViewerId=null;mokiLiveViewerStreamId=null;mokiLiveIceQueues.delete('viewer');$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='Viewers: 0';
- $('mokiLiveViewerVideo').pause();$('mokiLiveViewerVideo').srcObject=null;$('mokiLiveViewerVideo').hidden=true;$('mokiLeaveLive').hidden=true;$('mokiLiveSendGift').disabled=true;$('mokiLiveGiftStatus').textContent='LIVE ကြည့်ရှုသူအဖြစ် ဝင်ပြီးမှ Gift ပို့နိုင်ပါတယ်။';
+ $('mokiLiveViewerVideo').pause();$('mokiLiveViewerVideo').srcObject=null;$('mokiLiveViewerVideo').hidden=true;$('mokiLeaveLive').hidden=true;$('mokiReportLive').hidden=true;$('mokiReportLive').disabled=false;$('mokiReportLive').textContent='🚩 Report LIVE';$('mokiLiveSendGift').disabled=true;$('mokiLiveGiftStatus').textContent='LIVE ကြည့်ရှုသူအဖြစ် ဝင်ပြီးမှ Gift ပို့နိုင်ပါတယ်။';
  mokiLiveStatus('LIVE မှ ထွက်ပြီးပါပြီ။');
 }
 document.querySelectorAll('[data-bottom-mode]').forEach(b=>b.onclick=()=>{
@@ -2920,6 +2921,19 @@ window.addEventListener('online',()=>{
  }
 });
 $('mokiLeaveLive').onclick=()=>{mokiLiveViewerReconnectAttempts=2;mokiLiveViewerReconnectItem=null;if(mokiLiveViewerReconnectTimer)clearTimeout(mokiLiveViewerReconnectTimer);mokiLiveViewerReconnectTimer=null;void mokiLiveLeave()};
+$('mokiReportLive').onclick=async()=>{
+ const streamId=mokiLiveViewerStreamId,uid=user?.id;
+ if(!streamId||!uid)return;
+ const reason=prompt('LIVE ကို Report လုပ်ရသည့်အကြောင်းရင်း (အနည်းဆုံး ၁၀ လုံး):');
+ if(!reason?.trim()||user?.id!==uid)return;
+ const button=$('mokiReportLive');button.disabled=true;
+ const result=await client.rpc('moki_live_submit_report',{p_stream_id:streamId,p_reason:reason.trim().slice(0,500)});
+ if(user?.id!==uid)return;
+ button.disabled=false;
+ if(result.error){alert('Report မတင်နိုင်ပါ: '+result.error.message);return}
+ alert(result.data?.submitted===false?'ဒီ LIVE ကို Report တင်ပြီးသားဖြစ်ပါတယ်။':'Report တင်ပြီးပါပြီ။ Admin စစ်ဆေးပေးပါမယ်။');
+ button.disabled=true;button.textContent='✓ Reported';
+};
 
 let mokiLiveGiftCatalog=[],mokiLivePendingGift=null,mokiLiveGiftMode='test';
 async function mokiLiveLoadGiftOptions(){
@@ -4417,6 +4431,50 @@ $('watchHistory').onclick=async()=>{
 $('blockedUsers').onclick=async()=>{if(!user)return;const uid=user.id,grid=$('myVideos');grid.textContent='Loading…';const r=await client.from('moki_blocks').select('blocked_id').eq('user_id',uid);if(user?.id!==uid)return;if(r.error){grid.textContent=r.error.message;return}const ids=r.data.map(x=>x.blocked_id);if(!ids.length){grid.textContent='No blocked users';return}const p=await client.from('profiles').select('id,username,display_name').in('id',ids);if(user?.id!==uid)return;grid.replaceChildren();for(const id of ids){const name=p.data?.find(x=>x.id===id);const b=document.createElement('button');b.textContent=(name?.display_name||name?.username||id)+' · Unblock';b.style.aspectRatio='auto';b.onclick=async()=>{if(user?.id!==uid)return;const d=await client.from('moki_blocks').delete().eq('user_id',uid).eq('blocked_id',id);if(d.error)alert(d.error.message);else $('blockedUsers').click()};grid.append(b)}};
 const adminButton=document.createElement('button');adminButton.textContent='Admin Dashboard';$('blockedUsers').after(adminButton);
 const reportsButton=document.createElement('button');reportsButton.type='button';reportsButton.textContent='Content Reports';adminButton.after(reportsButton);
+const liveReportsButton=document.createElement('button');liveReportsButton.type='button';liveReportsButton.textContent='LIVE Reports';reportsButton.after(liveReportsButton);
+liveReportsButton.onclick=async()=>{
+ if(!user)return;
+ const uid=user.id,grid=$('myVideos');liveReportsButton.disabled=true;grid.textContent='LIVE Reports စစ်ဆေးနေသည်…';
+ try{
+  const filter=document.createElement('select');filter.style.cssText='width:100%;padding:10px;margin:8px 0;border-radius:8px';
+  [['pending','Pending'],['reviewed','Reviewed'],['dismissed','Dismissed'],['all','All reports']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;filter.append(o)});
+  const heading=document.createElement('h3');heading.textContent='LIVE Reports & Safety';
+  const note=document.createElement('p');note.textContent='Viewer-submitted LIVE reports. Review decisions are stored securely.';
+  const list=document.createElement('div');list.style.cssText='display:grid;gap:12px';
+  grid.replaceChildren(heading,note,filter,list);
+  const load=async()=>{
+   list.textContent='Loading LIVE reports…';
+   const result=await client.rpc('moki_admin_list_live_reports',{p_status:filter.value,p_limit:100});
+   if(user?.id!==uid)return;
+   if(result.error){list.textContent='Admin access / LIVE report load error: '+result.error.message;return}
+   list.replaceChildren();const rows=Array.isArray(result.data)?result.data:[];
+   if(!rows.length){list.textContent='LIVE Reports မရှိသေးပါ။';return}
+   for(const report of rows){
+    const card=document.createElement('article');card.className='card';card.style.cssText='padding:14px;border:1px solid #ddd;border-radius:12px';
+    const title=document.createElement('strong');title.textContent=String(report.status).toUpperCase()+' · '+new Date(report.created_at).toLocaleString();
+    const ids=document.createElement('p');ids.textContent='Host: '+report.host_id+' · Reporter: '+report.reporter_id+' · Stream: '+report.stream_id;
+    const reason=document.createElement('p');reason.textContent='Reason: '+report.reason;
+    card.append(title,ids,reason);
+    if(report.resolution_note){const noteLine=document.createElement('p');noteLine.textContent='Admin note: '+report.resolution_note;card.append(noteLine)}
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+    for(const [next,label] of [['reviewed','Mark reviewed'],['dismissed','Dismiss'],['pending','Reopen']]){
+     if(next===report.status)continue;
+     const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.onclick=async()=>{
+      const adminNote=prompt('Admin review note (optional):')||'';btn.disabled=true;
+      const saved=await client.rpc('moki_admin_resolve_live_report',{p_report_id:report.id,p_status:next,p_note:adminNote});
+      if(user?.id!==uid)return;
+      if(saved.error){alert('Update failed: '+saved.error.message);btn.disabled=false;return}
+      await load();
+     };actions.append(btn);
+    }
+    card.append(actions);list.append(card);
+   }
+  };
+  filter.onchange=()=>void load();await load();
+ }catch(e){if(user?.id===uid)grid.textContent='LIVE Reports error: '+(e.message||e)}
+ finally{liveReportsButton.disabled=false}
+};
+
 reportsButton.onclick=async()=>{
  if(!user)return;
  const uid=user.id,grid=$('myVideos');reportsButton.disabled=true;grid.textContent='Content Reports စစ်ဆေးနေသည်…';
