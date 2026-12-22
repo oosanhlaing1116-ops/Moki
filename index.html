@@ -42,7 +42,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;const mokiOnlineUsers=new Set();
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=50*1024*1024;
@@ -138,6 +138,7 @@ async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
+  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
@@ -150,6 +151,7 @@ async function start(u){
   return;
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
+ if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
  user=u;startingUserId=u.id;authReady=false;
@@ -173,6 +175,7 @@ async function start(u){
   $('suspended').classList.add('hidden');
   await loadProfile();
   await loadFeed();
+  subscribeMokiFeed(u.id);
   await loadFriends();
   await loadNotifications();
   subscribeMokiNotifications(u.id);
@@ -627,6 +630,33 @@ function refreshMokiNotificationPermission(){
  if(!('Notification' in window))status.textContent='ဒီ Browser တွင် Notification API မရနိုင်ပါ။';
  else if(Notification.permission==='granted')status.textContent='Browser Notification ခွင့်ပြုထားပါပြီ။';
  else if(Notification.permission==='denied')status.textContent='Notification ပိတ်ထားသည်။ Browser Settings မှ ပြန်ဖွင့်ပါ။';
+}
+function showMokiNewFeedBanner(){
+ const host=$('posts');let banner=host.querySelector('[data-moki-new-feed-banner]');
+ if(!banner){banner=document.createElement('div');banner.dataset.mokiNewFeedBanner='1';banner.style.cssText='position:sticky;top:0;z-index:6;text-align:center;padding:8px;background:#6d28d9;color:white;border-radius:0 0 12px 12px;box-shadow:0 3px 12px #0008';banner.innerHTML='<button type="button" style="background:transparent;padding:4px 12px;color:white" onclick="refreshMokiNewFeed()">အသစ်တင်ထားသော Post များ ရှိသည် · ကြည့်ရန်</button>';host.prepend(banner)}
+}
+window.refreshMokiNewFeed=async()=>{
+ const banner=$('posts').querySelector('[data-moki-new-feed-banner]');
+ if(banner)banner.remove();
+ mokiNewFeedPosts=0;
+ await loadFeed(false);
+};
+function subscribeMokiFeed(uid){
+ if(!uid||user?.id!==uid)return;
+ if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}
+ feedChannel=client.channel('moki-feed-'+uid)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'posts'},payload=>{
+   if(user?.id!==uid||!payload.new?.id)return;
+   if(payload.new.user_id===uid)return;
+   mokiNewFeedPosts++;
+   showMokiNewFeedBanner();
+  })
+  .on('postgres_changes',{event:'DELETE',schema:'public',table:'posts'},payload=>{
+   if(user?.id!==uid)return;
+   const id=payload.old?.id;if(!id)return;
+   $('posts').querySelector('[data-post-id="'+id+'"]')?.remove();
+  })
+  .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki feed realtime:',status)});
 }
 function subscribeMokiNotifications(uid){
  if(!uid||user?.id!==uid)return;
