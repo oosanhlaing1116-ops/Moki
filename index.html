@@ -1919,7 +1919,7 @@ async function mokiLiveStartHost(){
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new))
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_test_gift_events',filter:'recipient_id=eq.'+user.id},payload=>{
     const gift=payload.new||{};
-    if(gift.recipient_id===user?.id)mokiLiveChatLine('🎁 Gift received',String(gift.gift_code||'gift')+' · '+Number(gift.coin_cost||0)+' Coins');
+    if(gift.recipient_id===user?.id&&gift.stream_id===mokiLiveStreamId)mokiLiveChatLine('🎁 Gift received',String(gift.gift_code||'gift')+' · '+Number(gift.coin_cost||0)+' Coins');
    });
   mokiLiveChannel=channel;
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
@@ -2097,7 +2097,7 @@ $('mokiLiveSendGift').onclick=async()=>{
  try{
   const requestKey=sender+':'+recipient+':'+code;
   if(!mokiLivePendingGift||mokiLivePendingGift.key!==requestKey)mokiLivePendingGift={key:requestKey,id:crypto.randomUUID()};
-  const {data,error}=await client.rpc('moki_test_send_gift',{p_sender:sender,p_recipient:recipient,p_code:code,p_request:mokiLivePendingGift.id});
+  const {data,error}=await client.rpc('moki_test_send_gift',{p_sender:sender,p_recipient:recipient,p_code:code,p_request:mokiLivePendingGift.id,p_stream_id:stream});
   if(user?.id!==sender||mokiLiveViewerStreamId!==stream)return;
   if(error)throw error;
   mokiLivePendingGift=null;
