@@ -1270,7 +1270,7 @@ $('cameraSoundPreview').onclick=async()=>{
 };
 $('cameraClearSound').onclick=()=>{mokiCameraSoundFile=null;if(mokiCameraSoundUrl)URL.revokeObjectURL(mokiCameraSoundUrl);mokiCameraSoundUrl=null;$('cameraSoundName').textContent='No sound selected';$('cameraSoundInput').value=''};
 $('cameraSoundClose').onclick=()=>$('cameraSoundPanel').hidden=true;
-let mokiLiveStreamId=null,mokiLiveChannel=null,mokiLiveHostStream=null,mokiLiveViewerPc=null,mokiLiveViewerId=null,mokiLiveViewerStreamId=null;
+let mokiLiveStreamId=null,mokiLiveChannel=null,mokiLiveHostStream=null,mokiLiveViewerPc=null,mokiLiveViewerId=null,mokiLiveViewerStreamId=null,mokiLiveCanvasStream=null,mokiLiveDrawFrame=0;
 const mokiLiveHostPeers=new Map(),mokiLiveIceQueues=new Map();
 function mokiLiveStatus(message){$('mokiLiveStatus').textContent=message}
 async function mokiLiveSend(streamId,recipientId,type,payload=null){
@@ -1289,6 +1289,19 @@ async function mokiLivePeerConfig(){
   return mokiTurnConfigCache;
  }catch(e){console.warn('Moki TURN credentials unavailable; using STUN fallback:',e);return fallback}
 }
+function mokiCreateLiveProcessedStream(){
+ const video=$('cameraLive');if(!mokiCameraStream||!video.videoWidth)throw Error('Camera video မပြင်ဆင်ရသေးပါ။');
+ const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ const ctx=canvas.getContext('2d');if(!ctx)throw Error('LIVE Canvas မရနိုင်ပါ။');
+ const draw=()=>{if(!mokiLiveCanvasStream)return;ctx.filter=mokiCameraCanvasFilter();ctx.drawImage(video,0,0,canvas.width,canvas.height);mokiLiveDrawFrame=requestAnimationFrame(draw)};
+ mokiLiveCanvasStream=canvas.captureStream(24);draw();
+ return new MediaStream([...mokiLiveCanvasStream.getVideoTracks(),...mokiCameraStream.getAudioTracks()]);
+}
+function mokiStopLiveProcessedStream(){
+ if(mokiLiveDrawFrame)cancelAnimationFrame(mokiLiveDrawFrame);mokiLiveDrawFrame=0;
+ if(mokiLiveCanvasStream){mokiLiveCanvasStream.getTracks().forEach(t=>t.stop());mokiLiveCanvasStream=null}
+ if(mokiLiveHostStream){mokiLiveHostStream.getTracks().forEach(t=>t.stop());mokiLiveHostStream=null}
+}
 async function mokiLiveStartHost(){
  if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return mokiLiveStatus('ဒီ Browser မှာ LIVE မရနိုင်ပါ။');
@@ -1298,7 +1311,7 @@ async function mokiLiveStartHost(){
   const title=$('mokiLiveTitle').value.trim()||'Moki LIVE';
   const created=await client.from('moki_live_streams').insert({host_id:user.id,title,status:'live'}).select('id').single();
   if(created.error)throw created.error;
-  mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCameraStream;
+  mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCreateLiveProcessedStream();
   $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
   $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;
   mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='Viewers: 0';
@@ -1308,9 +1321,9 @@ async function mokiLiveStartHost(){
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
  }catch(e){
   if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
-  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
+  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();mokiStopLiveProcessedStream();
   if(mokiLiveStreamId)await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',mokiLiveStreamId).eq('host_id',user.id);
-  mokiLiveStreamId=null;mokiLiveHostStream=null;$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
+  mokiLiveStreamId=null;mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
   $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;$('mokiLiveViewerCount').textContent='Viewers: 0';stopMokiCamera();
   mokiLiveStatus('LIVE စတင်မရပါ: '+e.message)
  }
