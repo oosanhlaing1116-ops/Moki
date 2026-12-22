@@ -1506,9 +1506,21 @@ async function loadMokiGroups(){
 }
 async function markMokiGroupRead(uid,gid){
  if(user?.id!==uid||activeChat!=='group:'+gid||$('chat').classList.contains('hidden'))return;
+ const [readResult,messageResult]=await Promise.all([
+  client.from('moki_group_reads').select('last_read_at').eq('group_id',gid).eq('user_id',uid).maybeSingle(),
+  client.from('moki_group_messages').select('created_at').eq('group_id',gid).order('created_at',{ascending:false}).limit(1).maybeSingle()
+ ]);
+ if(user?.id!==uid||activeChat!=='group:'+gid)return;
+ if(readResult.error||messageResult.error){
+  console.warn('Moki group read check:',readResult.error||messageResult.error);
+  return;
+ }
+ const lastRead=readResult.data?.last_read_at?Date.parse(readResult.data.last_read_at):0;
+ const latestMessage=messageResult.data?.created_at?Date.parse(messageResult.data.created_at):0;
+ if(!latestMessage||latestMessage<=lastRead)return;
  const r=await client.from('moki_group_reads').upsert({group_id:gid,user_id:uid,last_read_at:new Date().toISOString()},{onConflict:'group_id,user_id'});
  if(r.error){console.warn('Moki group read marker:',r.error);return}
- if(user?.id===uid)void loadMokiGroups();
+ if(user?.id===uid&&activeChat==='group:'+gid)scheduleMokiRealtimeRefresh(uid,'chat-groups',()=>loadMokiGroups(),250);
 }
 async function createMokiGroup(){
  if(!user)return;
@@ -1940,7 +1952,10 @@ $('sendForm').onsubmit=async e=>{
    $('chatAttachment').value='';mokiVoiceBlob=null;$('recordVoiceBtn').textContent='🎙 Record voice';$('chatUploadStatus').textContent='';
    await loadMessages();$('chatMessages').scrollTop=$('chatMessages').scrollHeight;
   }
-  if(user?.id===uid)await notify(peer,'message',null,file?'ဖိုင်အသစ် ရောက်ရှိနေသည်။':'Message အသစ်ရောက်ရှိနေသည်။');
+  if(user?.id===uid){
+   try{await notify(peer,'message',null,file?'ဖိုင်အသစ် ရောက်ရှိနေသည်။':'Message အသစ်ရောက်ရှိနေသည်။')}
+   catch(notificationError){console.warn('Moki message sent, but notification delivery failed:',notificationError)}
+  }
  }catch(err){
   if(uploadedPath)await client.storage.from('moki-chat-media').remove([uploadedPath]).catch(()=>{});
   alert('Message မပို့နိုင်ပါ: '+err.message);
