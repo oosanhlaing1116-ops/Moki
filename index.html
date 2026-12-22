@@ -81,6 +81,7 @@ function validateMokiPostFile(file){
  throw Error('MP4/WebM/MOV ဗီဒီယို သို့မဟုတ် JPG/PNG/WEBP ဓာတ်ပုံသာ တင်နိုင်ပါတယ်။');
 }
 async function uploadMokiVideo(file,path,bucketName='moki-media',statusId='postMsg'){
+ if(!navigator.onLine)throw Error('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ ပြန်ချိတ်ဆက်ပြီးမှ Upload လုပ်ပါ။');
  const {data:{session},error}=await client.auth.getSession();
  if(error)throw error;
  if(!session?.access_token)throw Error('Login session မရှိပါ။ ပြန်ဝင်ပြီး စမ်းပါ။');
@@ -1758,6 +1759,7 @@ $('sendForm').onsubmit=async e=>{
  e.preventDefault();
  const content=$('messageText').value.trim(),selectedFile=$('chatAttachment').files[0],file=selectedFile||(mokiVoiceBlob?new File([mokiVoiceBlob],'voice-message.'+(mokiVoiceBlob.type.includes('ogg')?'ogg':mokiVoiceBlob.type.includes('mp4')?'m4a':'webm'),{type:mokiVoiceBlob.type.split(';')[0]||'audio/webm'}):null),peer=activeChat,uid=user?.id,b=$('sendForm').querySelector('button');
  if((!content&&!file)||!peer||!uid||b.disabled)return;
+ if(!navigator.onLine){const message='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Message မပို့ရသေးပါ။ ပြန်ချိတ်ဆက်ပြီး ထပ်ပို့ပါ။';$('chatUploadStatus').textContent=message;alert(message);return;}
  if(window.mokiActiveGroup){
   if(!content&&!file)return;
   b.disabled=true;let groupUploadedPath=null;
