@@ -337,7 +337,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <p id="mokiStudioMoneyStatus" role="status" style="font-size:13px;color:#666">Loading test earnings…</p>
   <h3>Gift History · Latest 50</h3><div id="mokiStudioGiftHistory">Loading…</div>
   <div style="background:#f5f5f5;border-radius:10px;padding:14px;margin:12px 0"><h3>Paid Creator Earnings · MYR</h3><strong id="mokiStudioPaidAvailable" style="font-size:24px">RM 0.00</strong><p id="mokiStudioPaidReserved" style="font-size:12px;color:#666">Reserved payout: RM 0.00</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px"><div style="background:#fff;border:1px solid #eee;border-radius:9px;padding:10px"><small>Verified gifts</small><strong id="mokiStudioPaidGiftCount" style="display:block;font-size:18px">—</strong></div><div style="background:#fff;border:1px solid #eee;border-radius:9px;padding:10px"><small>Gift gross</small><strong id="mokiStudioPaidGiftGross" style="display:block;font-size:16px">—</strong></div><div style="background:#fff;border:1px solid #eee;border-radius:9px;padding:10px"><small>Creator share</small><strong id="mokiStudioPaidGiftNet" style="display:block;font-size:16px">—</strong></div></div><small>Only gifts linked to posted MYR ledger transactions are counted. Test Diamonds are not cash.</small></div>
-  <h3>Paid LIVE Gift Earnings · MYR · Latest 20 verified</h3><div id="mokiStudioPaidGiftHistory">Loading…</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>Paid LIVE Gift Earnings · MYR · Latest 20 verified</h3><button id="mokiStudioRefreshPaidEarnings" type="button" class="secondary-btn">Refresh earnings</button></div><div id="mokiStudioPaidGiftHistory">Loading…</div>
   <p style="font-size:12px;color:#777">Cash conversion and withdrawals are disabled until a verified real-money payout provider is approved and connected.</p>
  </div>
  <div class="tool-card" style="padding:16px;margin:12px 0">
@@ -1758,6 +1758,12 @@ async function loadMokiStudioEarnings(){
   void loadMokiPaidCreatorGiftHistory(uid);
  }catch(e){if(user?.id===uid){status.textContent='Unable to load creator test earnings: '+e.message;host.textContent='History unavailable.';streamsHost.textContent='Stream earnings unavailable.'}}
 }
+$('mokiStudioRefreshPaidEarnings')?.addEventListener('click',async()=>{
+ const uid=user?.id;if(!uid)return;
+ const button=$('mokiStudioRefreshPaidEarnings');button.disabled=true;button.textContent='Refreshing…';
+ try{await Promise.all([loadMokiCreatorPaidEarnings(uid),loadMokiPaidCreatorGiftHistory(uid)])}
+ finally{button.disabled=false;button.textContent='Refresh earnings'}
+});
 
 let mokiStudioRequest=0;
 function clearMokiStudio(){mokiStudioRequest++;for(const id of ['mokiStudioPosts','mokiStudioVideos','mokiStudioOther','mokiStudioFollowers','mokiStudioLikes','mokiStudioComments','mokiStudioWeekTotal'])$(id).textContent='—';for(const id of ['mokiStudioRecent','mokiStudioWeekChart','mokiStudioEngagementStatus'])$(id).replaceChildren();}
