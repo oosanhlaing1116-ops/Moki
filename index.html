@@ -1300,7 +1300,7 @@ function mokiCreateLiveProcessedStream(){
 function mokiStopLiveProcessedStream(){
  if(mokiLiveDrawFrame)cancelAnimationFrame(mokiLiveDrawFrame);mokiLiveDrawFrame=0;
  if(mokiLiveCanvasStream){mokiLiveCanvasStream.getTracks().forEach(t=>t.stop());mokiLiveCanvasStream=null}
- if(mokiLiveHostStream){mokiLiveHostStream.getTracks().forEach(t=>t.stop());mokiLiveHostStream=null}
+ mokiLiveHostStream=null
 }
 async function mokiLiveStartHost(){
  if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
