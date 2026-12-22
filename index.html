@@ -305,37 +305,67 @@ async function mokiMapLimit(items,limit,worker){
  });
  await Promise.all(runners);return results;
 }
-async function loadFeed(){
- if(!user)return;
+let mokiFeedOffset=0,mokiFeedHasMore=true,mokiFeedLoading=false;
+const MOKI_FEED_PAGE_SIZE=20;
+async function loadFeed(append=false){
+ if(!user||mokiFeedLoading)return;
+ if(append&&!mokiFeedHasMore)return;
  const feedUserId=user.id,loadToken=++mokiFeedLoadToken;
  const shared=new URLSearchParams(location.search).get('video');
- let {data,error}=await client.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_profile_fkey(username,display_name,avatar_url),post_likes(user_id),comments(id)').order('created_at',{ascending:false}).limit(40);
- if(error){$('posts').innerHTML='<div class="card error">'+esc(error.message)+'<br><small>Database setup လိုအပ်နိုင်ပါတယ်။</small></div>';return}
- if(shared&&/^[a-f0-9-]{36}$/i.test(shared)&&!data.some(p=>p.id===shared)){const extra=await client.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_profile_fkey(username,display_name,avatar_url),post_likes(user_id),comments(id)').eq('id',shared).maybeSingle();if(extra.data)data.unshift(extra.data)}
- if(followingOnly){const r=await client.from('follows').select('following_id').eq('follower_id',user.id);if(r.error){$('posts').textContent=r.error.message;return}const ids=new Set(r.data.map(x=>x.following_id));data=data.filter(p=>ids.has(p.user_id))}
- const pos=$('posts').scrollTop;
- const renderPosts=await mokiMapLimit(data,6,async p=>({...p,media_src:await resolveMokiMediaUrl(p.media_url),avatar_src:await resolveMokiMediaUrl(p.profiles?.avatar_url)}));
- if(user?.id!==feedUserId||loadToken!==mokiFeedLoadToken)return;
-  $('posts').innerHTML=renderPosts.length?renderPosts.map(p=>'<article class="card" data-owner="'+p.user_id+'"><div class="row">'+avatar(p.avatar_src,p.profiles?.display_name||p.profiles?.username)+'<div class="grow"><b>'+esc(p.profiles?.display_name||p.profiles?.username||'Moki user')+'</b><div class="muted"><small>'+time(p.created_at)+'</small></div></div></div><p style="white-space:pre-wrap">'+esc(p.content)+'</p>'+(p.media_url?(p.media_src?(p.media_type?.startsWith('video')?'<video class="post-media" data-moki-post="'+p.id+'" playsinline '+(mokiSoundEnabled?'':'muted')+' loop controls preload="metadata" src="'+esc(p.media_src)+'"></video>':'<img class="post-media" data-moki-post="'+p.id+'" src="'+esc(p.media_src)+'" alt="Post media">'):'<div class="post-media muted" data-moki-media-fallback="'+p.id+'">မီဒီယာကို ဖွင့်မရသေးပါ။ <button class="secondary" type="button" onclick="retryMokiPostMedia(\''+p.id+'\')">ပြန်စမ်းမယ်</button></div>'):'')+'<div class="post-actions"><button class="'+(p.post_likes?.some(l=>l.user_id===user.id)?'liked':'secondary')+'" onclick="toggleLike(\''+p.id+'\','+(p.post_likes?.some(l=>l.user_id===user.id)?'true':'false')+')">♥ '+(p.post_likes?.length||0)+'</button><button class="secondary" onclick="toggleComments(\''+p.id+'\')">Comments ('+(p.comments?.length||0)+')</button>'+(p.user_id===user.id?'<button class="secondary" onclick="deletePost(\''+p.id+'\')">Delete</button>':'')+'</div><div id="comments-'+p.id+'" class="hidden"><div id="commentlist-'+p.id+'"></div><form onsubmit="addComment(event,\''+p.id+'\')" class="row"><input id="comment-'+p.id+'" placeholder="Comment ရေးပါ…" required><button>Send</button></form></div></article>').join(''):'<div class="card muted">ဗီဒီယို မရှိသေးပါ။ Upload (+) မှ တင်နိုင်ပါတယ်။</div>';
- $('posts').querySelectorAll('[data-moki-post]').forEach(media=>{
-  media.addEventListener('error',()=>{
-   if(media.dataset.mokiRetry==='1'){
-    const fallback=document.createElement('div');fallback.className='post-media muted';fallback.textContent='မီဒီယာကို ဖွင့်မရသေးပါ။ ';
-    const retry=document.createElement('button');retry.className='secondary';retry.type='button';retry.textContent='ပြန်စမ်းမယ်';retry.onclick=()=>retryMokiPostMedia(media.dataset.mokiPost);
-    fallback.append(retry);media.replaceWith(fallback);fallback.dataset.mokiMediaFallback=media.dataset.mokiPost;
-   }else{
-    media.dataset.mokiRetry='1';
-    void retryMokiPostMedia(media.dataset.mokiPost,media);
-   }
-  },{once:true});
- });
- $('posts').scrollTop=pos;observer?.disconnect();observer=new IntersectionObserver(entries=>entries.forEach(e=>{
-  const video=e.target;
-  if(e.isIntersecting&&!$('feed').classList.contains('hidden')){
-   video.preload='metadata';video.muted=!mokiSoundEnabled;video.play().catch(()=>{});
-  }else{video.pause();video.preload='none'}
- }),{root:$('posts'),threshold:.75});document.querySelectorAll('#posts video').forEach(v=>{v.preload='none';observer.observe(v)});
+ if(!append){mokiFeedOffset=0;mokiFeedHasMore=true;$('posts').scrollTop=0;$('posts').innerHTML='<div class="card muted">Loading…</div>'}
+ mokiFeedLoading=true;
+ try{
+  let {data,error}=await client.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_profile_fkey(username,display_name,avatar_url),post_likes(user_id),comments(id)').order('created_at',{ascending:false}).order('id',{ascending:false}).range(mokiFeedOffset,mokiFeedOffset+MOKI_FEED_PAGE_SIZE-1);
+  if(error)throw error;
+  data=data||[];
+  const pageCount=data.length;
+  mokiFeedOffset+=pageCount;
+  mokiFeedHasMore=pageCount===MOKI_FEED_PAGE_SIZE;
+  if(!append&&shared&&/^[a-f0-9-]{36}$/i.test(shared)&&!data.some(p=>p.id===shared)){
+   const extra=await client.from('posts').select('id,user_id,content,media_url,media_type,created_at,profiles!posts_user_profile_fkey(username,display_name,avatar_url),post_likes(user_id),comments(id)').eq('id',shared).maybeSingle();
+   if(extra.data)data.unshift(extra.data);
+  }
+  if(followingOnly){
+   const r=await client.from('follows').select('following_id').eq('follower_id',feedUserId);
+   if(r.error)throw r.error;
+   const ids=new Set((r.data||[]).map(x=>x.following_id));
+   data=data.filter(p=>ids.has(p.user_id));
+  }
+  const existing=new Set(Array.from($('posts').querySelectorAll('[data-post-id]'),el=>el.dataset.postId));
+  data=data.filter(p=>!existing.has(p.id));
+  const renderPosts=await mokiMapLimit(data,6,async p=>({...p,media_src:await resolveMokiMediaUrl(p.media_url),avatar_src:await resolveMokiMediaUrl(p.profiles?.avatar_url)}));
+  if(user?.id!==feedUserId||loadToken!==mokiFeedLoadToken)return;
+  const html=renderPosts.map(p=>'<article class="card" data-post-id="'+p.id+'" data-owner="'+p.user_id+'"><div class="row">'+avatar(p.avatar_src,p.profiles?.display_name||p.profiles?.username)+'<div class="grow"><b>'+esc(p.profiles?.display_name||p.profiles?.username||'Moki user')+'</b><div class="muted"><small>'+time(p.created_at)+'</small></div></div></div><p style="white-space:pre-wrap">'+esc(p.content)+'</p>'+(p.media_url?(p.media_src?(p.media_type?.startsWith('video')?'<video class="post-media" data-moki-post="'+p.id+'" playsinline '+(mokiSoundEnabled?'':'muted')+' loop controls preload="none" src="'+esc(p.media_src)+'"></video>':'<img class="post-media" data-moki-post="'+p.id+'" src="'+esc(p.media_src)+'" alt="Post media">'):'<div class="post-media muted" data-moki-media-fallback="'+p.id+'">မီဒီယာကို ဖွင့်မရသေးပါ။ <button class="secondary" type="button" onclick="retryMokiPostMedia(\''+p.id+'\')">ပြန်စမ်းမယ်</button></div>'):'')+'<div class="post-actions"><button class="'+(p.post_likes?.some(l=>l.user_id===feedUserId)?'liked':'secondary')+'" onclick="toggleLike(\''+p.id+'\','+(p.post_likes?.some(l=>l.user_id===feedUserId)?'true':'false')+')">♥ '+(p.post_likes?.length||0)+'</button><button class="secondary" onclick="toggleComments(\''+p.id+'\')">Comments ('+(p.comments?.length||0)+')</button>'+(p.user_id===feedUserId?'<button class="secondary" onclick="deletePost(\''+p.id+'\')">Delete</button>':'')+'</div><div id="comments-'+p.id+'" class="hidden"><div id="commentlist-'+p.id+'"></div><form onsubmit="addComment(event,\''+p.id+'\')" class="row"><input id="comment-'+p.id+'" placeholder="Comment ရေးပါ…" required><button>Send</button></form></div></article>').join('');
+  if(html){if(append)$('posts').insertAdjacentHTML('beforeend',html);else $('posts').innerHTML=html}
+  else if(!append)$('posts').innerHTML='<div class="card muted">ဗီဒီယို မရှိသေးပါ။ Upload (+) မှ တင်နိုင်ပါတယ်။</div>';
+  $('posts').querySelectorAll('[data-moki-post]').forEach(media=>{
+   if(media.dataset.mokiErrorBound==='1')return;
+   media.dataset.mokiErrorBound='1';
+   media.addEventListener('error',()=>{
+    if(media.dataset.mokiRetry==='1'){
+     const fallback=document.createElement('div');fallback.className='post-media muted';fallback.textContent='မီဒီယာကို ဖွင့်မရသေးပါ။ ';
+     const retry=document.createElement('button');retry.className='secondary';retry.type='button';retry.textContent='ပြန်စမ်းမယ်';retry.onclick=()=>retryMokiPostMedia(media.dataset.mokiPost);
+     fallback.append(retry);media.replaceWith(fallback);fallback.dataset.mokiMediaFallback=media.dataset.mokiPost;
+    }else{media.dataset.mokiRetry='1';void retryMokiPostMedia(media.dataset.mokiPost,media)}
+   },{once:true});
+  });
+  observer?.disconnect();observer=new IntersectionObserver(entries=>entries.forEach(e=>{
+   const video=e.target;
+   if(e.isIntersecting&&!$('feed').classList.contains('hidden')){video.preload='metadata';video.muted=!mokiSoundEnabled;video.play().catch(()=>{})}
+   else{video.pause();video.preload='none'}
+  }),{root:$('posts'),threshold:.75});
+  document.querySelectorAll('#posts video').forEach(v=>{v.preload='none';observer.observe(v)});
+ }catch(e){
+  console.error('Moki feed load failed:',e);
+  if(!append)$('posts').innerHTML='<div class="card error">'+esc(e.message||'Feed ဖတ်မရပါ။')+'</div>';
+  else if(!$('posts').querySelector('[data-feed-error]'))$('posts').insertAdjacentHTML('beforeend','<div class="card error" data-feed-error>နောက်ထပ် Post များ ဖတ်မရပါ။ ပြန်ကြိုးစားရန် အောက်သို့ဆွဲပါ။</div>');
+ }finally{if(user?.id===feedUserId&&loadToken===mokiFeedLoadToken)mokiFeedLoading=false;else mokiFeedLoading=false}
 }
+$('posts').addEventListener('scroll',()=>{
+ const el=$('posts');
+ if(!mokiFeedLoading&&mokiFeedHasMore&&el.scrollTop+el.clientHeight>=el.scrollHeight-700)void loadFeed(true);
+},{passive:true});
+
 window.retryMokiPostMedia=async(id,existingMedia=null)=>{
  if(!user||!id)return;
  const fallback=document.querySelector('[data-moki-media-fallback="'+id+'"]');
