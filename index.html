@@ -248,6 +248,7 @@ async function openPublicProfile(profileId){
    client.from('friendships').select('id,requester_id,addressee_id,status').or('and(requester_id.eq.'+uid+',addressee_id.eq.'+profileId+'),and(requester_id.eq.'+profileId+',addressee_id.eq.'+uid+')').limit(1)
   ]);
   if(user?.id!==uid||rev!==publicProfileRevision)return;
+  if(friendships.error)throw friendships.error;
   if(p.error)throw p.error;if(!p.data){msg.textContent='ဒီအကောင့်ကို ရှာမတွေ့ပါ။';return}
   const person=p.data;
   $('publicAvatar').src=await resolveMokiMediaUrl(person.avatar_url)||'';
