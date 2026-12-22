@@ -1308,7 +1308,7 @@ async function mokiLiveHostSignal(row){
     if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(row.payload));
     else mokiLiveIceQueues.get(viewer)?.push(row.payload);
    }else if(row.signal_type==='leave'){
-    pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);
+    pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
    }
   }
  }catch(e){mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}
