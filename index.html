@@ -4132,11 +4132,28 @@ adminButton.onclick=async()=>{
   'Open cases: '+(ex.open_count||0),
   'Open amount: '+money(ex.open_amount_minor)
  ]);
- for(const item of ex.recent||[])card('Exception · '+item.exception_type,[
-  'Provider: '+item.provider+' · Reference: '+item.provider_object_id,
-  'Amount: '+money(item.amount_minor)+' · Status: '+item.status,
-  'Reason: '+(item.reason||'Not supplied')
- ]);
+ const exceptionQueueBox=document.createElement('section');exceptionQueueBox.className='card';exceptionQueueBox.style.gridColumn='1 / -1';
+ const exceptionQueueTitle=document.createElement('h3');exceptionQueueTitle.textContent='Payment Exception Queue · latest 100';exceptionQueueBox.append(exceptionQueueTitle);
+ const exceptionQueueStatus=document.createElement('p');exceptionQueueStatus.textContent='Loading full exception queue…';exceptionQueueBox.append(exceptionQueueStatus);
+ grid.append(exceptionQueueBox);
+ try{
+  const {data:exceptionRows,error:exceptionError}=await client.rpc('moki_admin_list_payment_exceptions',{p_limit:100});
+  if(user?.id!==uid)return;
+  if(exceptionError)throw exceptionError;
+  exceptionQueueStatus.textContent=Array.isArray(exceptionRows)&&exceptionRows.length
+   ?exceptionRows.length+' exception records loaded. Review provider references against the provider dashboard before closing any case.'
+   :'No payment exceptions recorded.';
+  (Array.isArray(exceptionRows)?exceptionRows:[]).forEach(item=>{
+   const row=document.createElement('div');row.style.cssText='border-top:1px solid #ddd;padding:10px 0';
+   const heading=document.createElement('strong');heading.textContent=String(item.exception_type||'Exception')+' · '+String(item.status||'').toUpperCase();
+   const detail=document.createElement('p');detail.textContent=String(item.provider||'')+' · '+String(item.provider_object_id||'')+' · '+money(item.amount_minor)+' '+String(item.currency||'MYR');
+   const reason=document.createElement('p');reason.textContent='Reason: '+(item.reason||'Not supplied');
+   const opened=document.createElement('small');opened.textContent='Opened: '+(item.opened_at?new Date(item.opened_at).toLocaleString():'Unknown')+(item.resolved_at?' · Resolved: '+new Date(item.resolved_at).toLocaleString():'');
+   row.append(heading,detail,reason,opened);exceptionQueueBox.append(row);
+  });
+ }catch(exceptionError){
+  exceptionQueueStatus.textContent='Exception queue unavailable: '+(exceptionError.message||'Unknown error');
+ }
  for(const item of data?.reconciliation||[])card('Reconciliation · '+item.provider,[
   'Period: '+new Date(item.period_start).toLocaleString()+' – '+new Date(item.period_end).toLocaleString(),
   'Provider total: '+money(item.provider_total_minor)+' · Ledger total: '+money(item.ledger_total_minor),
