@@ -314,6 +314,17 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 <div class="tool-card" style="padding:16px"><h3>Buy Moki Coins · Stripe Test Mode</h3><p>အောက်ပါ Package များသည် စမ်းသပ်ငွေပေးချေမှုသာဖြစ်သည်။ Live ငွေမကောက်ခံပါ။</p><div style="display:grid;gap:10px"><button class="secondary" data-moki-coin-package="starter_500" type="button">RM 5.00 · 500 Coins</button><button class="secondary" data-moki-coin-package="value_1100" type="button">RM 10.00 · 1,100 Coins</button><button class="secondary" data-moki-coin-package="pro_2800" type="button">RM 25.00 · 2,800 Coins</button></div><p id="mokiTestPaymentStatus" aria-live="polite"></p><button id="mokiTestVerify" type="button">Verify returned payment</button><h3>Coin purchase history</h3><button id="mokiPaymentRefresh" type="button">Refresh history</button><div id="mokiPaymentHistory" aria-live="polite">Select Refresh history.</div></div><div class="tool-card" style="padding:16px"><h3>Monetization center</h3><p>Proposed services · Not available for real purchases yet.</p><div style="display:grid;gap:12px"><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Coins</strong><p>Virtual gifts balance</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>LIVE Gifts</strong><p>Support a live creator</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Video Gifts</strong><p>Support a video creator</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Promote</strong><p>Paid video promotion</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>VIP</strong><p>Monthly membership</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Sponsored Ads</strong><p>Business advertising</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Moki Shop</strong><p>Sales commission</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Creator Earnings</strong><p>Verified earnings and payout history</p><small>Not enabled</small></div></div><p>Creator payouts, cash withdrawals and real coin purchases remain disabled until payment verification, refunds, accounting and payout eligibility are implemented.</p></div></section>
 <section id="mokiStudioPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
 <button class="tool-back" id="mokiStudioBack" type="button" style="background:transparent;color:#111">←</button><h2>Moki Studio</h2><p>Creator dashboard</p>
+ <div class="tool-card" style="padding:16px;margin:12px 0">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Creator Earnings · TEST</strong><button id="mokiStudioMoneyRefresh" type="button" class="secondary">Refresh</button></div>
+  <p style="color:#777;font-size:12px">ဤနေရာရှိ Diamonds နှင့် Earnings များသည် စမ်းသပ်စာရင်းသာဖြစ်ပြီး ငွေအစစ် သို့မဟုတ် ထုတ်ယူနိုင်သောငွေ မဟုတ်ပါ။</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center">
+   <div style="background:#f5f5f5;border-radius:12px;padding:14px"><small>Available test Diamonds</small><h2 id="mokiStudioDiamondBalance">—</h2></div>
+   <div style="background:#f5f5f5;border-radius:12px;padding:14px"><small>Recent gift credits</small><h2 id="mokiStudioRecentEarnings">—</h2></div>
+  </div>
+  <p id="mokiStudioMoneyStatus" role="status" style="font-size:13px;color:#666">Loading test earnings…</p>
+  <h3>Gift History · Latest 50</h3><div id="mokiStudioGiftHistory">Loading…</div>
+  <p style="font-size:12px;color:#777">Cash conversion and withdrawals are disabled until a verified real-money payout provider is approved and connected.</p>
+ </div>
 <div class="tool-card" style="padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center"><div><strong id="mokiStudioPosts">—</strong><p>Posts</p></div><div><strong id="mokiStudioVideos">—</strong><p>Videos</p></div><div><strong id="mokiStudioOther">—</strong><p>Other posts</p></div></div>
 <div class="tool-group"><div class="tool-label">Create</div><div class="tool-card"><button class="tool-row" id="mokiStudioCreate">＋ Create post ›</button><button class="tool-row" id="mokiStudioLive">◉ LIVE ›</button><button class="tool-row" id="mokiStudioManage">▤ Manage posts ›</button></div></div>
 <div class="tool-group"><div class="tool-label">Audience & engagement</div><div class="tool-card" style="padding:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div><strong id="mokiStudioFollowers">—</strong><p>Followers</p></div><div><strong id="mokiStudioLikes">—</strong><p>Likes</p></div><div><strong id="mokiStudioComments">—</strong><p>Comments</p></div></div><p id="mokiStudioEngagementStatus">Engagement on latest 100 posts.</p></div><div class="tool-group"><div class="tool-label">Publishing activity · last 7 days</div><div class="tool-card" style="padding:14px"><strong id="mokiStudioWeekTotal">—</strong><div id="mokiStudioWeekChart"></div><p class="tool-note">Published posts, not views or audience reach.</p></div></div><div class="tool-group"><div class="tool-label">Recent posts</div><div class="tool-card" id="mokiStudioRecent" style="padding:12px"></div></div><button class="tool-row" id="mokiStudioRefresh">Refresh dashboard ›</button></section><section id="mokiSecurityPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
@@ -820,6 +831,43 @@ $('mokiStudioCreate').onclick=()=>switchTab('upload');
 $('mokiStudioLive').onclick=()=>{switchTab('upload');$('mokiLivePanel').hidden=false};
 $('mokiStudioManage').onclick=()=>switchTab('profile');
 $('mokiStudioRefresh').onclick=()=>void loadMokiStudio();
+$('mokiStudioMoneyRefresh').onclick=()=>void loadMokiStudioEarnings();
+async function loadMokiStudioEarnings(){
+ const uid=user?.id,host=$('mokiStudioGiftHistory'),status=$('mokiStudioMoneyStatus');
+ if(!uid){status.textContent='Sign in required';return}
+ status.textContent='Loading TEST ledger…';host.textContent='Loading…';
+ $('mokiStudioDiamondBalance').textContent='—';$('mokiStudioRecentEarnings').textContent='—';
+ try{
+  const [wallet,gifts,ledger]=await Promise.all([
+   client.from('moki_test_creator_diamonds').select('diamonds').eq('creator_id',uid).maybeSingle(),
+   client.from('moki_test_gift_events').select('id,sender_id,gift_code,coin_cost,created_at').eq('recipient_id',uid).order('created_at',{ascending:false}).limit(50),
+   client.from('moki_test_diamond_ledger').select('diamonds').eq('creator_id',uid).order('created_at',{ascending:false}).limit(50)
+  ]);
+  if(user?.id!==uid||$('mokiStudioPage').classList.contains('hidden'))return;
+  if(wallet.error)throw wallet.error;if(gifts.error)throw gifts.error;if(ledger.error)throw ledger.error;
+  const balance=Number(wallet.data?.diamonds||0)/100;
+  const recent=ledger.data.reduce((sum,row)=>sum+Number(row.diamonds||0),0)/100;
+  $('mokiStudioDiamondBalance').textContent=balance.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+  $('mokiStudioRecentEarnings').textContent=recent.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+  host.replaceChildren();
+  if(!gifts.data.length){host.textContent='Gift မရရှိသေးပါ။';}
+  else{
+   const senderIds=[...new Set(gifts.data.map(x=>x.sender_id).filter(Boolean))];
+   const people=senderIds.length?await client.from('profiles').select('id,username,display_name').in('id',senderIds):{data:[],error:null};
+   if(user?.id!==uid)return;
+   const names=new Map((people.data||[]).map(x=>[x.id,x.display_name||x.username||'Moki user']));
+   for(const gift of gifts.data){
+    const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee';
+    const left=document.createElement('div');const title=document.createElement('strong');title.textContent=(gift.gift_code||'Gift')+' · '+(names.get(gift.sender_id)||'Moki user');
+    const date=document.createElement('small');date.style.display='block';date.style.color='#777';date.textContent=new Date(gift.created_at).toLocaleString();
+    left.append(title,date);const right=document.createElement('strong');right.style.whiteSpace='nowrap';right.textContent='+'+(Number(gift.coin_cost||0)*0.5).toFixed(2)+' Diamonds';
+    row.append(left,right);host.append(row);
+   }
+  }
+  status.textContent='TEST ledger only · Balance is shown in Diamonds; recent credits cover the latest 50 ledger entries.'+(gifts.data.length===50?' Gift history is limited to the latest 50 records.':'');
+ }catch(e){if(user?.id===uid){status.textContent='Unable to load creator test earnings: '+e.message;host.textContent='History unavailable.'}}
+}
+
 let mokiStudioRequest=0;
 function clearMokiStudio(){mokiStudioRequest++;for(const id of ['mokiStudioPosts','mokiStudioVideos','mokiStudioOther','mokiStudioFollowers','mokiStudioLikes','mokiStudioComments','mokiStudioWeekTotal'])$(id).textContent='—';for(const id of ['mokiStudioRecent','mokiStudioWeekChart','mokiStudioEngagementStatus'])$(id).replaceChildren();}
 
