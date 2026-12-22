@@ -575,7 +575,7 @@ $('searchPeople').onclick=async()=>{
  }catch(e){if(current())out.textContent=e.message}
 };
 window.toggleFollow=async(id,following)=>{const r=following?await client.from('follows').delete().eq('follower_id',user.id).eq('following_id',id):await client.from('follows').insert({follower_id:user.id,following_id:id});if(r.error)alert(r.error.message);else $('searchPeople').click();if(!following){await notify(id,'follow',null,'သင့်ကို Follow လုပ်ထားသည်။')}};
-window.addFriend=async id=>{const r=await client.from('friendships').insert({requester_id:user.id,addressee_id:id,status:'pending'});if(r.error)alert(r.error.message);else{await notify(id,'friend',null,'Friend request ပို့ထားသည်။');alert('Friend request ပို့ပြီးပါပြီ။')}};
+window.addFriend=id=>{if(!user?.id||!id)return;openPublicProfile(id)};
 async function loadFriends(){
  if(!user?.id)return;
  const uid=user.id;
