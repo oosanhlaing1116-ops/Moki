@@ -2710,6 +2710,39 @@ function mokiLiveCount(){
   }
  };
  manager.append(historyButton,historyPanel);
+ const modHeading=document.createElement('strong');modHeading.textContent='LIVE moderators';manager.append(modHeading);
+ const modActions=document.createElement('div');modActions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;align-items:center';
+ const assignMod=document.createElement('button');assignMod.type='button';assignMod.textContent='＋ Assign moderator';assignMod.style.cssText='background:#222;color:#fff;border-radius:16px;padding:7px 10px';
+ const modList=document.createElement('div');modList.style.cssText='display:grid;gap:5px;font-size:12px';
+ assignMod.onclick=async()=>{
+  const streamId=mokiLiveStreamId;if(!streamId)return;
+  const moderatorId=prompt('Moderator အဖြစ်ခန့်မည့် Moki account User ID (UUID) ထည့်ပါ။');
+  if(!moderatorId)return;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(moderatorId.trim())){alert('မှန်ကန်သော User ID (UUID) မဟုတ်ပါ။');return}
+  assignMod.disabled=true;
+  const result=await client.rpc('moki_live_host_set_moderator',{p_stream_id:streamId,p_moderator_id:moderatorId.trim(),p_enabled:true});
+  assignMod.disabled=false;
+  if(mokiLiveStreamId!==streamId)return;
+  if(result.error){alert('Moderator ခန့်မရပါ: '+result.error.message);return}
+  mokiLiveChatLine('LIVE moderation','Moderator အသစ် ခန့်အပ်ပြီးပါပြီ။');mokiLiveCount();
+ };
+ const loadMods=async()=>{
+  const streamId=mokiLiveStreamId;if(!streamId)return;
+  modList.replaceChildren();const result=await client.rpc('moki_live_host_list_moderators',{p_stream_id:streamId});
+  if(mokiLiveStreamId!==streamId)return;
+  if(result.error){const e=document.createElement('small');e.textContent='Moderator list မရပါ: '+result.error.message;modList.append(e);return}
+  if(!result.data?.length){const e=document.createElement('small');e.textContent='Moderator မခန့်ရသေးပါ။';modList.append(e);return}
+  for(const mod of result.data){
+   const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px;border-bottom:1px solid #555';
+   const label=document.createElement('span');label.textContent='Moderator · '+mod.moderator_id.slice(0,8);
+   const revoke=document.createElement('button');revoke.type='button';revoke.textContent='Remove';revoke.style.cssText='background:#555;color:#fff;border-radius:14px;padding:5px 9px';
+   revoke.onclick=async()=>{if(!confirm('ဒီ Moderator ကို ပြန်ဖြုတ်မလား?'))return;revoke.disabled=true;const changed=await client.rpc('moki_live_host_set_moderator',{p_stream_id:streamId,p_moderator_id:mod.moderator_id,p_enabled:false});if(mokiLiveStreamId!==streamId)return;if(changed.error){alert('Moderator ပြန်ဖြုတ်မရပါ: '+changed.error.message);revoke.disabled=false;return}mokiLiveChatLine('LIVE moderation','Moderator တစ်ဦးကို ပြန်ဖြုတ်ပြီးပါပြီ။');await loadMods()};
+   line.append(label,revoke);modList.append(line);
+  }
+ };
+ const refreshMods=document.createElement('button');refreshMods.type='button';refreshMods.textContent='Refresh';refreshMods.style.cssText='background:#555;color:#fff;border-radius:14px;padding:6px 9px';refreshMods.onclick=loadMods;
+ modActions.append(assignMod,refreshMods);manager.append(modActions,modList);void loadMods();
+
  if(!connected.length){const empty=document.createElement('small');empty.textContent='Connected viewers မရှိသေးပါ။';manager.append(empty);return}
  for(const [viewer] of connected){
   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid #555;border-radius:8px';
