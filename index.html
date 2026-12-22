@@ -4365,7 +4365,7 @@ reportsButton.onclick=async()=>{
    if(!rows.length){list.textContent='No reports in this filter.';return}
    for(const report of rows){
     const card=document.createElement('article');card.className='card';card.style.cssText='padding:14px;border:1px solid #ddd;border-radius:12px';
-    const title=document.createElement('strong');title.textContent='Status: '+String(report.status||'pending').toUpperCase()+' · '+new Date(report.created_at).toLocaleString();
+    const title=document.createElement('strong');title.textContent='Status: '+String(report.status||'pending').toUpperCase()+' · '+(report.is_hidden?'POST HIDDEN · ':'')+new Date(report.created_at).toLocaleString();
     const details=document.createElement('p');details.textContent='Reporter: '+(report.reporter_name||report.reporter_id)+' · Post owner: '+(report.post_owner_name||report.post_owner_id||'Unknown');
     const reason=document.createElement('p');reason.textContent='Report reason: '+String(report.reason||'');
     const body=document.createElement('p');body.textContent='Post: '+String(report.post_content||'[Post unavailable]').slice(0,1200);
@@ -4384,6 +4384,19 @@ reportsButton.onclick=async()=>{
       await load();
      };
      actions.append(btn);
+    }
+    if(report.post_id){
+     const visibility=document.createElement('button');visibility.type='button';
+     visibility.textContent=report.is_hidden?'Restore post':'Hide post';
+     visibility.onclick=async()=>{
+      const adminNote=prompt(report.is_hidden?'Reason for restoring this post (optional):':'Reason for hiding this post (optional):')||'';
+      visibility.disabled=true;
+      const result=await client.rpc('moki_admin_set_post_visibility',{p_post_id:report.post_id,p_hidden:!report.is_hidden,p_note:adminNote});
+      if(user?.id!==uid)return;
+      if(result.error){alert('Post moderation failed: '+result.error.message);visibility.disabled=false;return}
+      await load();
+     };
+     actions.append(visibility);
     }
     card.append(actions);list.append(card);
    }
