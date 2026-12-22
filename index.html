@@ -1131,6 +1131,20 @@ function subscribeMokiCalls(uid){
   if(user?.id!==uid)return;
   void processCallSignal(payload.new);
  })
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'call_sessions',filter:'caller_id=eq.'+uid},payload=>{
+  const row=payload.new;
+  if(user?.id===uid&&row?.status==='ended'&&activeCall===row.id){
+   callStatus('Block သို့မဟုတ် တစ်ဖက်မှ ဖုန်းချသွားသောကြောင့် Call ပြီးဆုံးပါပြီ။');
+   void endMokiCall(true);
+  }
+ })
+ .on('postgres_changes',{event:'UPDATE',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+uid},payload=>{
+  const row=payload.new;
+  if(user?.id===uid&&row?.status==='ended'&&activeCall===row.id){
+   callStatus('Block သို့မဟုတ် တစ်ဖက်မှ ဖုန်းချသွားသောကြောင့် Call ပြီးဆုံးပါပြီ။');
+   void endMokiCall(true);
+  }
+ })
  .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki call realtime:',status)});
 }
 async function startMokiCall(type){
@@ -1431,7 +1445,12 @@ async function manageMokiGroup(){
  if(!isAdmin&&action.trim()==='1')alert(summary||'Members not found');
 }
 groupManageBtn.addEventListener('click',manageMokiGroup);
-window.openMokiGroup=async(id,name)=>{chatRevision++;stopMokiTyping();clearMokiReply();activeChat='group:'+id;window.mokiActiveGroup=true;groupManageBtn.classList.remove('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent='👥 '+name;$('chatMessages').textContent='Loading group…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');$('messageSearch').classList.add('hidden');$('pinnedMessage').classList.add('hidden');$('replyPreview').classList.add('hidden');$('chatAttachment').parentElement.classList.add('hidden');await loadMessages()};
+window.openMokiGroup=async(id,name)=>{
+ const uid=user?.id;if(!uid)return;
+ const access=await client.from('moki_group_members').select('user_id').eq('group_id',id).eq('user_id',uid).maybeSingle();
+ if(user?.id!==uid)return;
+ if(access.error||!access.data){alert('ဒီ Group ကို ဝင်ကြည့်ခွင့်မရှိပါ၊ သို့မဟုတ် Block လုံခြုံရေးကန့်သတ်ထားပါတယ်။');await loadMokiGroups();return}
+ chatRevision++;stopMokiTyping();clearMokiReply();activeChat='group:'+id;window.mokiActiveGroup=true;groupManageBtn.classList.remove('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent='👥 '+name;$('chatMessages').textContent='Loading group…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');$('messageSearch').classList.add('hidden');$('pinnedMessage').classList.add('hidden');$('replyPreview').classList.add('hidden');$('chatAttachment').parentElement.classList.add('hidden');await loadMessages()};
 function filterMokiMessages(){const term=$('messageSearch').value.trim().toLocaleLowerCase();document.querySelectorAll('#chatMessages .bubble').forEach(bubble=>{bubble.style.display=!term||bubble.textContent.toLocaleLowerCase().includes(term)?'':'none'})}
 $('messageSearch').addEventListener('input',filterMokiMessages);
 const backChat=document.createElement('button');backChat.textContent='‹ Inbox';backChat.onclick=()=>{chatRevision++;clearMokiReply();stopMokiTyping();activeChat=null;window.mokiActiveGroup=false;groupManageBtn.classList.add('hidden');$('chatArea').classList.add('hidden');$('chatPeople').classList.remove('hidden');$('groupPeople').classList.remove('hidden');$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');loadChatPeople();loadMokiGroups()};$('chatTitle').before(backChat);
