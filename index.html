@@ -1343,8 +1343,8 @@ async function mokiLiveHostSignal(row){
    if(mokiLiveHostPeers.has(viewer))return;
    const pc=new RTCPeerConnection(await mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
    mokiLiveHostStream.getTracks().forEach(t=>pc.addTrack(t,mokiLiveHostStream));
-   pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(console.warn)};
-   pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size}};
+   pc.onicecandidate=e=>{if(e.candidate){const kind=e.candidate.type||'unknown';mokiLiveStatus('LIVE ICE: '+kind.toUpperCase()+' candidate ရရှိပါပြီ။');void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(err=>mokiLiveStatus('ICE ပို့မရပါ: '+err.message))}};
+   pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected')mokiLiveStatus('Viewer ချိတ်ဆက်ပြီး LIVE လွှင့်နေပါပြီ။');if(['failed','closed','disconnected'].includes(pc.connectionState)){if(pc.connectionState==='disconnected')mokiLiveStatus('Viewer connection ပြတ်တောက်နေသည်…');if(['failed','closed'].includes(pc.connectionState)){pc.close();if(mokiLiveHostPeers.get(viewer)===pc)mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size}}};
    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
    await mokiLiveSend(mokiLiveStreamId,viewer,'offer',pc.localDescription.toJSON());
   }else{
@@ -1367,7 +1367,7 @@ async function mokiLiveStopHost(){
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
  await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id).eq('host_id',user.id);
- mokiLiveStreamId=null;mokiLiveHostStream=null;$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
+ mokiLiveStreamId=null;mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
  $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
 }
 async function mokiLiveLoadList(){
@@ -1390,8 +1390,8 @@ async function mokiLiveJoin(item){
   mokiLiveViewerId=item.host_id;mokiLiveViewerStreamId=item.id;
   const pc=new RTCPeerConnection(await mokiLivePeerConfig());mokiLiveViewerPc=pc;
   mokiLiveIceQueues.set('viewer',[]);
-  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(mokiLiveViewerPc===pc&&['failed','closed'].includes(pc.connectionState))void mokiLiveLeave()};
-  pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(console.warn)};
+  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(mokiLiveViewerPc!==pc)return;if(pc.connectionState==='connected')mokiLiveStatus('LIVE ကြည့်ရှုနေပါပြီ။');else if(pc.connectionState==='connecting')mokiLiveStatus('LIVE ချိတ်ဆက်နေသည်…');else if(pc.connectionState==='disconnected')mokiLiveStatus('Internet မတည်ငြိမ်ပါ။ ပြန်ချိတ်ဆက်ရန် ကြိုးစားနေသည်…');else if(pc.connectionState==='failed'){mokiLiveStatus('LIVE ချိတ်ဆက်မှု မအောင်မြင်ပါ။ Network/TURN ကိုစစ်ပါ။');void mokiLiveLeave()}};
+  pc.onicecandidate=e=>{if(e.candidate){const kind=e.candidate.type||'unknown';mokiLiveStatus('LIVE ICE: '+kind.toUpperCase()+' candidate ရရှိပါပြီ။');void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(err=>mokiLiveStatus('ICE ပို့မရပါ: '+err.message))}};
   const channel=client.channel('moki-live-viewer-'+item.id+'-'+user.id)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new));
   mokiLiveChannel=channel;
