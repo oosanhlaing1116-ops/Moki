@@ -340,7 +340,6 @@ async function openPublicProfile(profileId){
   const follow=$('publicFollow');follow.textContent=isFollowing?'Following ✓':'Follow +';follow.disabled=!!ownFollow.error;
   follow.onclick=async()=>{
    if(user?.id!==uid||follow.disabled)return;
-   if(!navigator.onLine){msg.textContent='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Friend အခြေအနေ မပြောင်းလဲရသေးပါ။';return;}
    if(!navigator.onLine){msg.textContent='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Follow မပြောင်းလဲရသေးပါ။';return;}follow.disabled=true;
    try{
     const result=isFollowing?await client.from('follows').delete().eq('follower_id',uid).eq('following_id',profileId):await client.from('follows').insert({follower_id:uid,following_id:profileId});
@@ -377,7 +376,9 @@ async function openPublicProfile(profileId){
    msg.textContent='ဤအသုံးပြုသူနှင့် Block ဆက်ဆံရေးရှိနေသောကြောင့် Follow၊ Friend Request နှင့် Message ကို ပိတ်ထားသည်။';
   }
   friendBtn.onclick=async()=>{
-   if(user?.id!==uid||friendBtn.disabled)return;friendBtn.disabled=true;
+   if(user?.id!==uid||friendBtn.disabled)return;
+   if(!navigator.onLine){msg.textContent='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Friend အခြေအနေ မပြောင်းလဲရသေးပါ။';return;}
+   friendBtn.disabled=true;
    try{
     if(!relation||relation.status==='declined'){
      if(relation?.status==='declined'){
