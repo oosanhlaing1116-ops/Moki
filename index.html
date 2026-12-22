@@ -798,6 +798,7 @@ function setNotificationFilter(filter){
 }
 async function markMokiNotificationRead(id){
  if(!user?.id)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Notification ကို ဖတ်ပြီးအဖြစ် မမှတ်ရသေးပါ။');return;}
  const uid=user.id;
  const r=await client.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',uid).is('read_at',null);
  if(user?.id!==uid)return;
@@ -806,6 +807,7 @@ async function markMokiNotificationRead(id){
 }
 async function markAllMokiNotificationsRead(){
  if(!user?.id)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Notification များကို ဖတ်ပြီးအဖြစ် မမှတ်ရသေးပါ။');return;}
  const uid=user.id;
  const button=$('markAllNotificationsRead');
  button.disabled=true;
@@ -1259,6 +1261,7 @@ function subscribeMokiCalls(uid){
 async function startMokiCall(type){
  const peer=activeChat,uid=user?.id;
  if(!peer||!uid||activeCall)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Call စတင်၍မရပါ။');return;}
  if(window.mokiActiveGroup||String(peer).startsWith('group:')){alert('Group Voice/Video Call ကို လောလောဆယ် မပံ့ပိုးသေးပါ။');return}
  const blocked=await client.rpc('moki_is_blocked_between',{target_user_id:peer});
  if(user?.id!==uid)return;
@@ -1278,6 +1281,7 @@ async function startMokiCall(type){
 }
 async function acceptMokiCall(){
  if(!incomingCall||!activeCall)return;
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Call ကို လက်ခံ၍မရပါ။ ပြန်လည်ချိတ်ဆက်ပြီးမှ ထပ်ကြိုးစားပါ။');return;}
  try{
   $('incomingCallActions').classList.add('hidden');$('endCallBtn').classList.remove('hidden');callStatus('Call ချိတ်ဆက်နေသည်…');
   const offerRow=await client.from('call_signals').select('payload').eq('call_id',activeCall).eq('signal_type','offer').order('created_at',{ascending:true}).limit(1).maybeSingle();
@@ -1336,7 +1340,7 @@ async function endMokiCall(silent=false){
 $('audioCallBtn').onclick=()=>startMokiCall('audio');
 $('videoCallBtn').onclick=()=>startMokiCall('video');
 $('acceptCallBtn').onclick=()=>acceptMokiCall();
-$('rejectCallBtn').onclick=async()=>{if(activeCall&&callPeer){try{await sendCallSignal('reject')}catch(e){console.warn(e)}}await endMokiCall(true)};
+$('rejectCallBtn').onclick=async()=>{if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Call ကို Reject လုပ်၍မရသေးပါ။');return}if(activeCall&&callPeer){try{await sendCallSignal('reject')}catch(e){console.warn(e)}}await endMokiCall(true)};
 $('endCallBtn').onclick=()=>endMokiCall();
 
 function stopMokiPresence(){
