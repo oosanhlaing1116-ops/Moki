@@ -920,7 +920,7 @@ function switchTab(name,updateUrl=true,load=true){
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  if(!user||!load)return;
- if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload')stopMokiCamera();if(name==='feed')loadFeed();
+ if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
  if(name==='alerts'){loadNotifications();refreshMokiNotificationPermission();}
@@ -1272,9 +1272,10 @@ async function mokiLiveStartHost(){
   $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
   $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;
   mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');
-  mokiLiveChannel=client.channel('moki-live-host-'+mokiLiveStreamId)
-   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new))
-   .subscribe();
+  const channel=client.channel('moki-live-host-'+mokiLiveStreamId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new));
+  mokiLiveChannel=channel;
+  await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
  }catch(e){mokiLiveStatus('LIVE စတင်မရပါ: '+e.message)}
 }
 async function mokiLiveHostSignal(row){
@@ -1305,6 +1306,7 @@ async function mokiLiveHostSignal(row){
 }
 async function mokiLiveStopHost(){
  const id=mokiLiveStreamId;if(!id)return;
+ for(const viewer of mokiLiveHostPeers.keys())void mokiLiveSend(id,viewer,'leave',{}).catch(()=>{});
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
  await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id).eq('host_id',user.id);
@@ -1331,12 +1333,12 @@ async function mokiLiveJoin(item){
   mokiLiveViewerId=item.host_id;mokiLiveViewerStreamId=item.id;
   const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveViewerPc=pc;
   mokiLiveIceQueues.set('viewer',[]);
-  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};
+  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))void mokiLiveLeave()};
   pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(console.warn)};
-  mokiLiveChannel=client.channel('moki-live-viewer-'+item.id+'-'+user.id)
-   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new))
-   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'moki_live_streams',filter:'id=eq.'+item.id},payload=>{if(payload.new.status==='ended')void mokiLiveLeave()})
-   .subscribe();
+  const channel=client.channel('moki-live-viewer-'+item.id+'-'+user.id)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new));
+  mokiLiveChannel=channel;
+  await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
   await mokiLiveSend(item.id,item.host_id,'join',{});
   $('mokiLeaveLive').hidden=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');
  }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);await mokiLiveLeave()}
