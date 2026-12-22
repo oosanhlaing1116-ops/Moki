@@ -183,6 +183,8 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <label>Start (sec) <input id="mokiTrimStart" type="number" min="0" step="0.1" value="0"></label>
   <label>End (sec) <input id="mokiTrimEnd" type="number" min="0" step="0.1" value="15"></label>
   <label>Speed <select id="mokiVideoSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+  <label>Cover frame <input id="mokiCoverTime" type="number" min="0" step="0.1" value="0"></label>
+  <button id="mokiCaptureCover" type="button">Set cover from frame</button><img id="mokiCoverPreview" alt="Selected cover" hidden style="width:76px;height:100px;object-fit:cover;border-radius:8px">
   <button id="mokiApplyTrim" type="button">Apply trim & speed</button>
   <button id="mokiCloseEditor" type="button">Close</button>
   <p id="mokiEditorStatus"></p>
@@ -1037,9 +1039,9 @@ async function loadFeed(append=false){
   }
   const existing=new Set(Array.from($('posts').querySelectorAll('[data-post-id]'),el=>el.dataset.postId));
   data=data.filter(p=>!existing.has(p.id));
-  const renderPosts=await mokiMapLimit(data,6,async p=>({...p,media_src:await resolveMokiMediaUrl(p.media_url),avatar_src:await resolveMokiMediaUrl(p.profiles?.avatar_url)}));
+  const renderPosts=await mokiMapLimit(data,6,async p=>({...p,media_src:await resolveMokiMediaUrl(p.media_url),cover_src:await resolveMokiMediaUrl(p.cover_url),avatar_src:await resolveMokiMediaUrl(p.profiles?.avatar_url)}));
   if(user?.id!==feedUserId||loadToken!==mokiFeedLoadToken)return;
-  const html=renderPosts.map(p=>'<article class="card" data-post-id="'+p.id+'" data-owner="'+p.user_id+'"><div class="row moki-post-author" role="button" tabindex="0" aria-label="View profile" style="cursor:pointer" onclick="openPublicProfile(\''+p.user_id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openPublicProfile(\''+p.user_id+'\')}">'+avatar(p.avatar_src,p.profiles?.display_name||p.profiles?.username)+'<div class="grow"><b>'+esc(p.profiles?.display_name||p.profiles?.username||'Moki user')+'</b><div class="muted"><small>'+time(p.created_at)+'</small></div></div></div><p style="white-space:pre-wrap">'+esc(p.content)+'</p>'+(p.media_url?(p.media_src?(p.media_type?.startsWith('video')?'<video class="post-media" data-moki-post="'+p.id+'" playsinline '+(mokiSoundEnabled?'':'muted')+' loop controls preload="none" src="'+esc(p.media_src)+'"></video>':'<img class="post-media" data-moki-post="'+p.id+'" src="'+esc(p.media_src)+'" alt="Post media">'):'<div class="post-media muted" data-moki-media-fallback="'+p.id+'">မီဒီယာကို ဖွင့်မရသေးပါ။ <button class="secondary" type="button" onclick="retryMokiPostMedia(\''+p.id+'\')">ပြန်စမ်းမယ်</button></div>'):'')+'<div class="post-actions"><button class="'+(p.post_likes?.some(l=>l.user_id===feedUserId)?'liked':'')+'" onclick="toggleLike(\''+p.id+'\','+(p.post_likes?.some(l=>l.user_id===feedUserId)?'true':'false')+')"><span class="action-icon">♥</span><span>'+(p.post_likes?.length||0)+'</span></button><button onclick="toggleComments(\''+p.id+'\')"><span class="action-icon">●</span><span>'+(p.comments?.length||0)+'</span></button><button onclick="saveMokiFeedPost(\''+p.id+'\')"><span class="action-icon">▣</span><span>Save</span></button><button onclick="shareMokiFeedPost(\''+p.id+'\')"><span class="action-icon">➤</span><span>Share</span></button>'+(p.user_id===feedUserId?'<button onclick="deletePost(\''+p.id+'\')"><span class="action-icon">⋯</span><span>More</span></button>':'')+'</div><div id="comments-'+p.id+'" class="hidden"><div id="commentlist-'+p.id+'"></div><form onsubmit="addComment(event,\''+p.id+'\')" class="row"><input id="comment-'+p.id+'" placeholder="Comment ရေးပါ…" required><button>Send</button></form></div></article>').join('');
+  const html=renderPosts.map(p=>'<article class="card" data-post-id="'+p.id+'" data-owner="'+p.user_id+'"><div class="row moki-post-author" role="button" tabindex="0" aria-label="View profile" style="cursor:pointer" onclick="openPublicProfile(\''+p.user_id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openPublicProfile(\''+p.user_id+'\')}">'+avatar(p.avatar_src,p.profiles?.display_name||p.profiles?.username)+'<div class="grow"><b>'+esc(p.profiles?.display_name||p.profiles?.username||'Moki user')+'</b><div class="muted"><small>'+time(p.created_at)+'</small></div></div></div><p style="white-space:pre-wrap">'+esc(p.content)+'</p>'+(p.media_url?(p.media_src?(p.media_type?.startsWith('video')?'<video class="post-media" data-moki-post="'+p.id+'" playsinline '+(mokiSoundEnabled?'':'muted')+' loop controls preload="none" '+(p.cover_src?'poster="'+esc(p.cover_src)+'"':'')+' src="'+esc(p.media_src)+'"></video>':'<img class="post-media" data-moki-post="'+p.id+'" src="'+esc(p.media_src)+'" alt="Post media">'):'<div class="post-media muted" data-moki-media-fallback="'+p.id+'">မီဒီယာကို ဖွင့်မရသေးပါ။ <button class="secondary" type="button" onclick="retryMokiPostMedia(\''+p.id+'\')">ပြန်စမ်းမယ်</button></div>'):'')+'<div class="post-actions"><button class="'+(p.post_likes?.some(l=>l.user_id===feedUserId)?'liked':'')+'" onclick="toggleLike(\''+p.id+'\','+(p.post_likes?.some(l=>l.user_id===feedUserId)?'true':'false')+')"><span class="action-icon">♥</span><span>'+(p.post_likes?.length||0)+'</span></button><button onclick="toggleComments(\''+p.id+'\')"><span class="action-icon">●</span><span>'+(p.comments?.length||0)+'</span></button><button onclick="saveMokiFeedPost(\''+p.id+'\')"><span class="action-icon">▣</span><span>Save</span></button><button onclick="shareMokiFeedPost(\''+p.id+'\')"><span class="action-icon">➤</span><span>Share</span></button>'+(p.user_id===feedUserId?'<button onclick="deletePost(\''+p.id+'\')"><span class="action-icon">⋯</span><span>More</span></button>':'')+'</div><div id="comments-'+p.id+'" class="hidden"><div id="commentlist-'+p.id+'"></div><form onsubmit="addComment(event,\''+p.id+'\')" class="row"><input id="comment-'+p.id+'" placeholder="Comment ရေးပါ…" required><button>Send</button></form></div></article>').join('');
   if(html){if(append)$('posts').insertAdjacentHTML('beforeend',html);else $('posts').innerHTML=html}
   else if(!append)$('posts').innerHTML='<div class="card muted">ဗီဒီယို မရှိသေးပါ။ Upload (+) မှ တင်နိုင်ပါတယ်။</div>';
   if(append&&followingOnly&&renderPosts.length===0&&mokiFeedHasMore)queueMicrotask(()=>void loadFeed(true));
@@ -1165,6 +1167,18 @@ function setMokiCameraFile(file,kind){
 $('cameraEdit').onclick=()=>{$('mokiVideoEditor').hidden=!$('mokiVideoEditor').hidden;if(!$('mokiVideoEditor').hidden){$('mokiTrimEnd').value=String($('cameraVideoPreview').duration||15)}};
 $('mokiCloseEditor').onclick=()=>$('mokiVideoEditor').hidden=true;
 $('mokiVideoSpeed').onchange=()=>{$('cameraVideoPreview').playbackRate=Number($('mokiVideoSpeed').value)};
+let mokiCoverBlob=null,mokiCoverPreviewUrl=null;
+$('mokiCaptureCover').onclick=()=>{
+ const video=$('cameraVideoPreview'),at=Number($('mokiCoverTime').value);
+ if(!video.src||!Number.isFinite(at)||at<0||at>=video.duration)return $('mokiEditorStatus').textContent='Cover အချိန်ကို မှန်ကန်စွာ ရွေးပါ။';
+ const old=video.currentTime;video.currentTime=at;
+ video.addEventListener('seeked',()=>{
+  const canvas=document.createElement('canvas');canvas.width=video.videoWidth||720;canvas.height=video.videoHeight||1280;
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  canvas.toBlob(blob=>{if(!blob)return $('mokiEditorStatus').textContent='Cover မရိုက်ယူနိုင်ပါ။';mokiCoverBlob=blob;if(mokiCoverPreviewUrl)URL.revokeObjectURL(mokiCoverPreviewUrl);mokiCoverPreviewUrl=URL.createObjectURL(blob);$('mokiCoverPreview').src=mokiCoverPreviewUrl;$('mokiCoverPreview').hidden=false;$('mokiEditorStatus').textContent='Video Cover ရွေးပြီးပါပြီ။'},'image/jpeg',.9);
+  video.currentTime=old;
+ },{once:true});
+};
 $('mokiApplyTrim').onclick=async()=>{
  const video=$('cameraVideoPreview'),start=Number($('mokiTrimStart').value),end=Number($('mokiTrimEnd').value),speed=Number($('mokiVideoSpeed').value);
  if(!video.src||!Number.isFinite(video.duration)||start<0||end<=start||end>video.duration)return $('mokiEditorStatus').textContent='Start/End အချိန်ကို မှန်ကန်စွာ ရွေးပါ။';
@@ -1395,7 +1409,7 @@ $('cameraCapture').onclick=async()=>{
   mokiCameraTimer=setTimeout(()=>{if(mokiCameraRecorder?.state==='recording')mokiCameraRecorder.stop()},mokiCameraDuration*1000);
  }catch(e){canvasStream?.getTracks().forEach(t=>t.stop());$('cameraStatus').textContent='Video ရိုက်ကူးမရပါ: '+e.message}
 };
-$('cameraRetake').onclick=()=>{mokiCameraBlob=null;mokiCameraKind=null;$('postFile').value='';if(mokiCameraPreviewUrl){URL.revokeObjectURL(mokiCameraPreviewUrl);mokiCameraPreviewUrl=null}$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').pause();$('cameraVideoPreview').hidden=true;$('cameraRetake').hidden=true;$('cameraUse').hidden=true;$('cameraCapture').hidden=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode==='text';$('cameraStartHint').hidden=false;$('cameraPublish').disabled=true;$('mokiCameraStudio').classList.remove('ready');if(mokiCameraStream)$('cameraLive').hidden=false};
+$('cameraRetake').onclick=()=>{mokiCameraBlob=null;mokiCameraKind=null;mokiCoverBlob=null;$('mokiCoverPreview').hidden=true;$('postFile').value='';if(mokiCameraPreviewUrl){URL.revokeObjectURL(mokiCameraPreviewUrl);mokiCameraPreviewUrl=null}$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').pause();$('cameraVideoPreview').hidden=true;$('cameraRetake').hidden=true;$('cameraUse').hidden=true;$('cameraCapture').hidden=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode==='text';$('cameraStartHint').hidden=false;$('cameraPublish').disabled=true;$('mokiCameraStudio').classList.remove('ready');if(mokiCameraStream)$('cameraLive').hidden=false};
 $('cameraUse').onclick=()=>{$('cameraStatus').textContent='ရွေးချယ်ပြီးပါပြီ။ Caption ထည့်ပြီး Next နှိပ်ပါ။'};
 $('cameraCaption').addEventListener('input',()=>{const isText=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode==='text';if(isText)$('cameraPublish').disabled=!$('cameraCaption').value.trim()});
 $('cameraPublish').onclick=()=>{const isText=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode==='text';if(!mokiCameraBlob&&!isText)return;$('postText').value=$('cameraCaption').value;stopMokiCamera();$('publish').click()};
@@ -1411,15 +1425,17 @@ $('publish').onclick=async()=>{
  try{
   const type=file?.type||null;
   if(file){validateMokiPostFile(file);const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'upload';uploadedPath=user.id+'/'+crypto.randomUUID()+'-'+safeName;await uploadMokiVideo(file,uploadedPath);}
-  const r=await client.from('posts').insert({user_id:user.id,content,media_url:uploadedPath,media_type:type});
+  let coverPath=null;
+  if(mokiCoverBlob&&type?.startsWith('video/')){coverPath=user.id+'/'+crypto.randomUUID()+'-cover.jpg';const coverUpload=await client.storage.from('moki-media').upload(coverPath,mokiCoverBlob,{contentType:'image/jpeg',upsert:false});if(coverUpload.error)throw coverUpload.error}
+  const r=await client.from('posts').insert({user_id:user.id,content,media_url:uploadedPath,media_type:type,cover_url:coverPath});
   if(r.error)throw r.error;
   uploadedPath=null;
-  $('postText').value='';$('postFile').value='';$('recordVideo').value='';$('cameraCaption').value='';$('cameraGalleryInput').value='';mokiCameraBlob=null;mokiCameraKind=null;if(mokiCameraPreviewUrl){URL.revokeObjectURL(mokiCameraPreviewUrl);mokiCameraPreviewUrl=null}$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').hidden=true;$('cameraRetake').hidden=true;$('cameraUse').hidden=true;$('cameraCapture').hidden=false;$('cameraStartHint').hidden=false;$('cameraPublish').disabled=true;$('mokiCameraStudio').classList.remove('ready');
+  $('postText').value='';$('postFile').value='';$('recordVideo').value='';$('cameraCaption').value='';$('cameraGalleryInput').value='';mokiCoverBlob=null;if(mokiCoverPreviewUrl){URL.revokeObjectURL(mokiCoverPreviewUrl);mokiCoverPreviewUrl=null}$('mokiCoverPreview').hidden=true;mokiCameraBlob=null;mokiCameraKind=null;if(mokiCameraPreviewUrl){URL.revokeObjectURL(mokiCameraPreviewUrl);mokiCameraPreviewUrl=null}$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').hidden=true;$('cameraRetake').hidden=true;$('cameraUse').hidden=true;$('cameraCapture').hidden=false;$('cameraStartHint').hidden=false;$('cameraPublish').disabled=true;$('mokiCameraStudio').classList.remove('ready');
   $('previewVideo').pause();$('previewVideo').hidden=true;$('previewImage').hidden=true;$('previewImage').removeAttribute('src');
   if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null}
   say('postMsg','Post တင်ပြီးပါပြီ။','success');switchTab('feed');
  }catch(e){
-  if(uploadedPath){const cleanup=await client.storage.from('moki-media').remove([uploadedPath]);if(cleanup.error)console.error('Orphan media cleanup failed:',cleanup.error)}
+  if(uploadedPath){const cleanup=await client.storage.from('moki-media').remove([uploadedPath]);if(cleanup.error)console.error('Orphan media cleanup failed:',cleanup.error)}if(typeof coverPath!=='undefined'&&coverPath){const cleanupCover=await client.storage.from('moki-media').remove([coverPath]);if(cleanupCover.error)console.error('Cover cleanup failed:',cleanupCover.error)}
   say('postMsg',e.message,'error');
  }finally{$('publish').disabled=false}
 };
