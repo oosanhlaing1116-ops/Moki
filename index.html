@@ -56,6 +56,13 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 .inbox-story-avatar{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;background:#eee;border:1px solid #ddd;color:#111;font-size:36px}
 .inbox-story-avatar.muted-story{background:#d9e0e5;color:#fff}
 #inboxStories b{font-size:13px}
+#inboxStoryFriends{display:flex;gap:16px;align-items:flex-start}
+#inboxStories .inbox-story-friend{flex:0 0 86px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0;background:transparent;color:#111}
+#inboxStoryFriends .inbox-story-avatar{overflow:hidden;border:3px solid #19b9e7;padding:3px;background:#fff}
+#inboxStoryFriends .inbox-story-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+#inboxPresence .offline{display:inline-block;width:9px;height:9px;border-radius:50%;background:#999;margin-right:5px}
+#inboxFollowerBadge:empty,#inboxActivityBadge:empty{display:none}
+
 .inbox-story-note{align-self:center;color:#888;font-size:12px;white-space:normal;min-width:120px}
 #inboxActivity{padding:8px 0}
 .inbox-activity-row{width:100%;min-height:94px;padding:12px 22px;display:grid;grid-template-columns:68px 1fr auto;gap:14px;align-items:center;text-align:left;background:#fff;color:#111;border-radius:0}
@@ -103,7 +110,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 </section><section id="shop" class="tab hidden"><div class="card" style="margin-top:28px"><h3>Shop</h3><p class="muted">Moki Shop ကို မကြာမီ ဖွင့်လှစ်ပါမည်။</p></div></section><section id="search" class="tab hidden"><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div><button onclick="switchTab('friends')">Friends <span id="friendBadge"></span></button></section><section id="friends" class="tab hidden"><div class="card"><h3>Incoming Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>Sent Friend Requests</h3><div id="outgoingRequests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
 <section id="chat" class="tab hidden">
 <div id="inboxHeader"><button id="inboxFriends" type="button" aria-label="Find friends">♧＋</button><div><h2>Inbox</h2><button id="inboxPresence" type="button"><span></span> Online⌄</button></div><button id="inboxSearch" type="button" aria-label="Search">⌕</button></div>
-<div id="inboxStories"><button type="button" id="inboxCreateStory"><span class="inbox-story-avatar">＋</span><b>Create</b></button><button type="button" id="inboxMemories"><span class="inbox-story-avatar muted-story">▣</span><b>On this day</b></button><div class="inbox-story-note">Friends & quick contacts appear here</div></div>
+<div id="inboxStories"><button type="button" id="inboxCreateStory"><span class="inbox-story-avatar">＋</span><b>Create</b></button><button type="button" id="inboxMemories"><span class="inbox-story-avatar muted-story">▣</span><b>On this day</b></button><div id="inboxStoryFriends" class="inbox-story-friends"></div></div>
 <div id="inboxActivity">
 <button type="button" class="inbox-activity-row" id="inboxFollowers"><span class="inbox-activity-icon followers">♟</span><span><b>New followers</b><small>People who started following you</small></span><strong id="inboxFollowerBadge"></strong></button>
 <button type="button" class="inbox-activity-row" id="inboxActivityButton"><span class="inbox-activity-icon activity">ϟ</span><span><b>Activity & new followers</b><small>Likes, comments and other activity</small></span><strong id="inboxActivityBadge"></strong></button>
@@ -747,6 +754,56 @@ $('inboxCreateStory').onclick=()=>switchTab('upload');
 $('inboxMemories').onclick=()=>{setNotificationFilter('all');switchTab('alerts')};
 $('inboxNewGroup').onclick=()=>$('createGroupBtn').click();
 
+
+async function loadMokiInboxSummary(){
+ if(!user?.id)return;
+ const uid=user.id;
+ const [notices,followers,unreadMessages]=await Promise.all([
+  client.from('notifications').select('id,kind',{count:'exact'}).eq('user_id',uid).is('read_at',null).limit(100),
+  client.from('friendships').select('id',{count:'exact',head:true}).eq('addressee_id',uid).eq('status','pending'),
+  client.from('messages').select('id',{count:'exact',head:true}).eq('receiver_id',uid).is('read_at',null)
+ ]);
+ if(user?.id!==uid)return;
+ const safeCount=value=>Number.isFinite(value)?value:0;
+ const n=safeCount(notices.count),f=safeCount(followers.count),m=safeCount(unreadMessages.count);
+ const setBadge=(id,count)=>{const el=$(id);if(!el)return;el.textContent=count>99?'99+':count?String(count):'';el.classList.toggle('hidden',!count)};
+ setBadge('inboxFollowerBadge',f);
+ setBadge('inboxActivityBadge',n);
+ const alertBadge=$('alertBadge');if(alertBadge)alertBadge.textContent=n?'('+n+')':'';
+ const chatBadge=$('chatBadge');if(chatBadge){chatBadge.textContent=m>99?'99+':String(m);chatBadge.classList.toggle('hidden',m===0)}
+ if(notices.error)console.warn('Moki Inbox notification summary:',notices.error.message);
+ if(followers.error)console.warn('Moki Inbox follower summary:',followers.error.message);
+ if(unreadMessages.error)console.warn('Moki Inbox message summary:',unreadMessages.error.message);
+}
+async function loadMokiInboxStoryFriends(){
+ if(!user?.id)return;
+ const uid=user.id,host=$('inboxStoryFriends');if(!host)return;
+ const r=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid).limit(24);
+ if(user?.id!==uid)return;
+ if(r.error){host.textContent='';console.warn('Moki Inbox friends:',r.error.message);return}
+ const ids=[...new Set((r.data||[]).map(x=>x.requester_id===uid?x.addressee_id:x.requester_id))];
+ if(!ids.length){host.textContent='';return}
+ const profiles=await client.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);
+ if(user?.id!==uid)return;
+ if(profiles.error){host.textContent='';return}
+ host.replaceChildren();
+ for(const p of profiles.data||[]){
+  const b=document.createElement('button');b.type='button';b.className='inbox-story-friend';
+  const avatar=document.createElement('span');avatar.className='inbox-story-avatar';
+  if(p.avatar_url){const img=document.createElement('img');img.src=p.avatar_url;img.alt='';img.loading='lazy';img.onerror=()=>{img.remove();avatar.textContent='♙'};avatar.append(img)}
+  else avatar.textContent='♙';
+  const label=document.createElement('b');label.textContent=(p.display_name||p.username||'Member').slice(0,13);
+  b.append(avatar,label);b.onclick=()=>openPublicProfile(p.id);host.append(b);
+ }
+}
+function updateMokiInboxConnection(){
+ const el=$('inboxPresence');if(!el)return;
+ el.innerHTML=navigator.onLine?'<span></span> Online⌄':'<span class="offline"></span> Offline⌄';
+ el.setAttribute('aria-label',navigator.onLine?'Internet connected':'No internet connection');
+}
+window.addEventListener('online',updateMokiInboxConnection);
+window.addEventListener('offline',updateMokiInboxConnection);
+
 function switchTab(name,updateUrl=true,load=true){
  const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop'];
  if(!allowed.includes(name))name='feed';
@@ -757,7 +814,7 @@ function switchTab(name,updateUrl=true,load=true){
  if(!user||!load)return;
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
- if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);}
+ if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
  if(name==='alerts'){loadNotifications();refreshMokiNotificationPermission();}
  if(name==='profile'){loadMyVideos();}if(name==='profile')loadProfile().catch(e=>say('profileMsg',e.message,'error'));
 }
