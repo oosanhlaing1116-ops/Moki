@@ -358,6 +358,17 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <input id="mokiPayoutBankNumber" type="password" inputmode="numeric" autocomplete="off" maxlength="17" placeholder="5–17 digits" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
   <button id="mokiPayoutBankRegister" type="button" style="width:100%">Verify bank account securely</button>
   <p id="mokiPayoutBankStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Bank verification has not started. Payouts remain disabled.</p>
+  <hr style="border:0;border-top:1px solid #eee;margin:16px 0">
+  <h3>Creator earnings &amp; withdrawals · MYR</h3>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+   <div style="background:#f5f5f5;border-radius:12px;padding:12px"><small>Available earnings</small><strong id="mokiPayoutAvailable" style="display:block;font-size:21px">RM0.00</strong></div>
+   <div style="background:#f5f5f5;border-radius:12px;padding:12px"><small>Reserved for payout</small><strong id="mokiPayoutReserved" style="display:block;font-size:21px">RM0.00</strong></div>
+  </div>
+  <label for="mokiPayoutAmount">Withdrawal amount (RM10–RM5,000)</label>
+  <input id="mokiPayoutAmount" type="number" min="10" max="5000" step="0.01" inputmode="decimal" placeholder="10.00" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
+  <button id="mokiPayoutRequest" type="button" disabled style="width:100%;opacity:.55">Request withdrawal · Locked until approval</button>
+  <p id="mokiPayoutRequestStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Withdrawals remain locked until Moki and the payout provider approve your account.</p>
+  <div id="mokiPayoutHistory" style="font-size:13px;margin-top:12px">No payout requests yet.</div>
  </div>
 <div class="tool-card" style="padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center"><div><strong id="mokiStudioPosts">—</strong><p>Posts</p></div><div><strong id="mokiStudioVideos">—</strong><p>Videos</p></div><div><strong id="mokiStudioOther">—</strong><p>Other posts</p></div></div>
 <div class="tool-group"><div class="tool-label">Create</div><div class="tool-card"><button class="tool-row" id="mokiStudioCreate">＋ Create post ›</button><button class="tool-row" id="mokiStudioLive">◉ LIVE ›</button><button class="tool-row" id="mokiStudioManage">▤ Manage posts ›</button></div></div>
@@ -891,6 +902,39 @@ function syncMokiPayoutType(){
  $('mokiPayoutBusinessFields').classList.toggle('hidden',!business);
  $('mokiPayoutBusinessName').required=business;$('mokiPayoutBusinessReg').required=business;
 }
+async function loadMokiPayoutSummary(){
+ const uid=user?.id;if(!uid)return;
+ try{
+  const {data,error}=await client.rpc('moki_get_creator_payout_summary');if(error)throw error;
+  if(user?.id!==uid)return;
+  const fmt=v=>'RM'+(Number(v||0)/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+  $('mokiPayoutAvailable').textContent=fmt(data?.available_minor);
+  $('mokiPayoutReserved').textContent=fmt(data?.reserved_minor);
+  const host=$('mokiPayoutHistory');host.replaceChildren();
+  const rows=data?.requests||[];
+  if(!rows.length){host.textContent='No payout requests yet.';return}
+  rows.forEach(row=>{
+   const item=document.createElement('div');item.style.cssText='padding:10px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:10px';
+   const left=document.createElement('span');left.textContent=new Date(row.requested_at).toLocaleDateString('en-MY')+' · '+String(row.status||'requested').toUpperCase();
+   const right=document.createElement('strong');right.textContent=fmt(row.amount_minor);
+   item.append(left,right);host.append(item);
+  });
+ }catch(e){$('mokiPayoutRequestStatus').textContent='Unable to load payout balance: '+e.message}
+}
+$('mokiPayoutRequest').onclick=()=>void requestMokiPayout();
+async function requestMokiPayout(){
+ const uid=user?.id,status=$('mokiPayoutRequestStatus');if(!uid){status.textContent='Sign in required';return}
+ const amount=Number($('mokiPayoutAmount').value);
+ if(!Number.isFinite(amount)||amount<10||amount>5000||Math.round(amount*100)!==amount*100){status.textContent='Enter an amount from RM10 to RM5,000 with up to 2 decimal places.';return}
+ const button=$('mokiPayoutRequest');button.disabled=true;status.textContent='Submitting payout request…';
+ try{
+  const {data,error}=await client.rpc('moki_request_creator_payout',{p_amount_minor:Math.round(amount*100),p_request_key:crypto.randomUUID()});
+  if(error)throw error;if(user?.id!==uid)return;
+  status.textContent='Payout request submitted. Funds are reserved; no bank transfer has been sent yet.';
+  $('mokiPayoutAmount').value='';await loadMokiPayoutSummary();
+ }catch(e){if(user?.id===uid)status.textContent='Payout request unavailable: '+e.message}
+ finally{button.disabled=false;await loadMokiPayoutProfile()}
+}
 async function loadMokiPayoutProfile(){
  const uid=user?.id,status=$('mokiPayoutProfileStatus');if(!uid)return;
  status.textContent='Loading payout profile…';
@@ -908,10 +952,19 @@ async function loadMokiPayoutProfile(){
    $('mokiPayoutBankStatus').textContent=p.bank_status==='verified'?'Bank verified · '+(p.bank_holder_name||'Name confirmed')+' · ending '+(p.bank_last4||'••••')+'. Payouts still require Moki/CHIP approval.':p.bank_status&&p.bank_status!=='not_added'?'Bank verification: '+p.bank_status+' · ending '+(p.bank_last4||'••••')+'.':'Bank verification has not started. Payouts remain disabled.';
    if(p.bank_code)$('mokiPayoutBankCode').value=p.bank_code;
    if(p.bank_holder_name)$('mokiPayoutBankHolder').value=p.bank_holder_name;
+   const canRequest=Boolean(p.payouts_enabled&&p.verification_status==='verified'&&p.bank_status==='verified');
+   $('mokiPayoutRequest').disabled=!canRequest;
+   $('mokiPayoutRequest').style.opacity=canRequest?'1':'.55';
+   $('mokiPayoutRequest').textContent=canRequest?'Request withdrawal':'Request withdrawal · Locked until approval';
+   await loadMokiPayoutSummary();
 
   }else{
    $('mokiPayoutProfileStatus').textContent='No payout profile submitted yet.';
    $('mokiPayoutProfileProvider').textContent='Payment provider: not selected · Withdrawals disabled';
+   $('mokiPayoutRequest').disabled=true;
+   $('mokiPayoutRequest').style.opacity='.55';
+   $('mokiPayoutRequest').textContent='Request withdrawal · Locked until approval';
+   await loadMokiPayoutSummary();
   }
  }catch(e){if(user?.id===uid)status.textContent='Unable to load payout profile: '+e.message}
 }
