@@ -674,6 +674,7 @@ function subscribeMokiAccountStatus(uid){
  channel.subscribe(status=>{updateMokiRealtimeStatus(uid,'Account',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki account status realtime:',status)});
 }
 async function start(u){
+ if(!u||user?.id!==u.id){clearMokiStudio();clearMokiOfflinePage();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';}
  $('sessionLoading').classList.add('hidden');
  if(!u){
   stopMokiAccountStatus();
@@ -780,6 +781,8 @@ $('mokiStudioLive').onclick=()=>{switchTab('upload');$('mokiLivePanel').hidden=f
 $('mokiStudioManage').onclick=()=>switchTab('profile');
 $('mokiStudioRefresh').onclick=()=>void loadMokiStudio();
 let mokiStudioRequest=0;
+function clearMokiStudio(){mokiStudioRequest++;for(const id of ['mokiStudioPosts','mokiStudioVideos','mokiStudioOther','mokiStudioFollowers','mokiStudioLikes','mokiStudioComments','mokiStudioWeekTotal'])$(id).textContent='—';for(const id of ['mokiStudioRecent','mokiStudioWeekChart','mokiStudioEngagementStatus'])$(id).replaceChildren();}
+
 async function loadMokiStudioEngagement(uid,request){const ids=['mokiStudioFollowers','mokiStudioLikes','mokiStudioComments'];ids.forEach(id=>$(id).textContent='—');const status=$('mokiStudioEngagementStatus');status.textContent='Loading engagement…';const current=()=>user?.id===uid&&request===mokiStudioRequest;try{const [followers,posts]=await Promise.all([client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',uid),client.from('posts').select('id').eq('user_id',uid).order('created_at',{ascending:false}).limit(100)]);if(!current())return;$('mokiStudioFollowers').textContent=followers.error?'—':followers.count??'—';if(posts.error)throw posts.error;const keys=posts.data.map(p=>p.id);const counts=keys.length?await Promise.all(['post_likes','comments'].map(table=>client.from(table).select('post_id',{count:'exact',head:true}).in('post_id',keys))):[{count:0},{count:0}];if(!current())return;counts.forEach((r,i)=>$(ids[i+1]).textContent=r.error?'—':r.count??'—');status.textContent='Likes and comments on latest '+keys.length+' posts visible to your account.'+([followers,...counts].some(r=>r.error)?' Some metrics unavailable.':'')}catch(e){if(current())status.textContent='Engagement unavailable: '+e.message}}
 
 async function loadMokiStudioWeek(uid,request){const host=$('mokiStudioWeekChart');host.textContent='Loading…';$('mokiStudioWeekTotal').textContent='—';const days=Array.from({length:8},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);return d});try{const results=await Promise.all(days.slice(0,7).map((d,i)=>client.from('posts').select('id',{count:'exact',head:true}).eq('user_id',uid).gte('created_at',d.toISOString()).lt('created_at',days[i+1].toISOString())));if(user?.id!==uid||request!==mokiStudioRequest)return;for(const r of results)if(r.error)throw r.error;const counts=results.map(r=>r.count||0),max=Math.max(1,...counts);$('mokiStudioWeekTotal').textContent=counts.reduce((a,b)=>a+b,0)+' posts';host.replaceChildren();days.slice(0,7).forEach((d,i)=>{const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:65px 1fr 35px;gap:8px;align-items:center;margin:8px 0';const label=document.createElement('span');label.textContent=d.toLocaleDateString(undefined,{weekday:'short'});const track=document.createElement('div');track.style.cssText='height:12px;background:#eee;border-radius:6px;overflow:hidden';const bar=document.createElement('div');bar.style.cssText='height:100%;background:#111;width:'+100*counts[i]/max+'%';track.append(bar);const count=document.createElement('span');count.textContent=String(counts[i]);row.append(label,track,count);host.append(row)})}catch(e){if(user?.id===uid&&request===mokiStudioRequest)host.textContent='Activity unavailable: '+e.message}}
@@ -1116,7 +1119,7 @@ function switchTab(name,updateUrl=true,load=true){
  $(name).classList.remove('hidden');
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
- clearMokiOfflinePage();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
+ clearMokiOfflinePage();clearMokiStudio();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
  if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage')void loadMokiStudio();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
