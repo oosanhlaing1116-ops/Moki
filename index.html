@@ -1068,9 +1068,12 @@ async function loadMokiPayoutSummary(){
   if(!rows.length){host.textContent='No payout requests yet.';return}
   rows.forEach(row=>{
    const item=document.createElement('div');item.style.cssText='padding:10px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:10px';
-   const left=document.createElement('span');left.textContent=new Date(row.requested_at).toLocaleDateString('en-MY')+' · '+String(row.status||'requested').toUpperCase();
+   const left=document.createElement('span');left.textContent=new Date(row.requested_at).toLocaleDateString('en-MY')+' · '+String(row.status||'requested').toUpperCase()+(row.provider_transfer_state?' · CHIP '+row.provider_transfer_state:'');
    const right=document.createElement('strong');right.textContent=fmt(row.amount_minor);
    item.append(left,right);host.append(item);
+   if(row.receipt_url&&/^https:\/\/(www\\.)?chip-in\\.asia\/receipts\/send\//.test(row.receipt_url)){
+    const receipt=document.createElement('a');receipt.href=row.receipt_url;receipt.target='_blank';receipt.rel='noopener noreferrer';receipt.textContent='Open CHIP receipt';receipt.style.display='block';receipt.style.margin='4px 0 8px';host.append(receipt);
+   }
   });
  }catch(e){$('mokiPayoutRequestStatus').textContent='Unable to load payout balance: '+e.message}
 }
