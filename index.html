@@ -416,7 +416,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <p id="mokiPayoutStagingStatus" role="status" style="font-size:12px;color:#666">Staging tests are disabled by default. CHIP staging secrets are also required.</p>
    <button id="mokiPayoutAdminRefresh" type="button" style="width:100%">Refresh payout queue</button>
    <div id="mokiPayoutAdminQueue" style="margin-top:12px;font-size:13px"></div>
-   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div><h4 style="margin:16px 0 6px">Private verification documents</h4><button id="mokiCreatorDocumentAdminRefresh" type="button" style="width:100%">Refresh document review queue</button><div id="mokiCreatorDocumentAdminList" style="font-size:12px;margin-top:8px">Private document queue loads with verification review.</div></div>
+   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div><h4 style="margin:16px 0 6px">Private verification documents</h4><button id="mokiCreatorDocumentAdminRefresh" type="button" style="width:100%">Refresh document review queue</button><div id="mokiCreatorDocumentAdminList" style="font-size:12px;margin-top:8px">Private document queue loads with verification review.</div><h4 style="margin:16px 0 6px">Document decision audit · latest 100</h4><button id="mokiCreatorDocumentAuditRefresh" type="button" style="width:100%">Refresh document decision audit</button><div id="mokiCreatorDocumentAudit" style="font-size:12px;margin-top:8px">Document decisions are append-only.</div></div>
    <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
     <h4 style="margin:0 0 8px">Creator payout audit history · latest 100</h4>
     <button id="mokiPayoutAuditRefresh" type="button" style="width:100%">Refresh audit history</button>
@@ -1002,6 +1002,7 @@ async function loadMokiAdminPayoutQueue(){
   $('mokiPayoutAdminPanel').classList.remove('hidden');
   void loadMokiCreatorVerificationQueue();
   void loadMokiCreatorDocumentAdminQueue();
+  void loadMokiCreatorDocumentAudit();
   const r=readiness.data||{},ready=!!r.creator_payouts_enabled,staging=!!r.staging_payouts_enabled;
   $('mokiPayoutAdminReadiness').textContent='Real-money creator payouts: '+(ready?'ENABLED':'LOCKED')+
    ' · CHIP Send: '+String(r.chip_send_merchant_status||'not_started')+
@@ -1177,6 +1178,26 @@ async function uploadMokiCreatorVerificationDocument(){
  finally{button.disabled=false}
 }
 $('mokiCreatorDocumentUpload')?.addEventListener('click',()=>void uploadMokiCreatorVerificationDocument());
+async function reviewMokiCreatorDocument(documentId,card){
+ const uid=user?.id,status=card.querySelector('[data-doc-review-status]'),reason=card.querySelector('[data-doc-review-reason]'),button=card.querySelector('[data-doc-review-save]');
+ if(!uid||!status||!reason||!button)return;
+ if(reason.value.trim().length<3){reason.setCustomValidity('Enter at least 3 characters.');reason.reportValidity();return}
+ reason.setCustomValidity('');
+ const next=status.value;
+ const message=next==='accepted'
+  ?'Accept this document file only? This does NOT verify the creator, approve the payout profile, or enable withdrawals.'
+  :next==='rejected'?'Reject this document and record the reason?':'Move this document to in-review and record the note?';
+ if(!confirm(message))return;
+ button.disabled=true;
+ try{
+  const {data,error}=await client.rpc('moki_admin_review_creator_verification_document',{p_document_id:documentId,p_review_status:next,p_reason:reason.value.trim()});
+  if(error)throw error;if(user?.id!==uid)return;
+  const result=Array.isArray(data)?data[0]:data;
+  card.querySelector('[data-doc-review-result]').textContent='Saved: '+(result?.review_status||next)+'. Creator verification and payout permissions unchanged.';
+  await Promise.all([loadMokiCreatorDocumentAdminQueue(),loadMokiCreatorDocumentAudit()]);
+ }catch(e){if(user?.id===uid)card.querySelector('[data-doc-review-result]').textContent='Decision not saved: '+(e.message||'Unknown error')}
+ finally{button.disabled=false}
+}
 async function loadMokiCreatorDocumentAdminQueue(){
  const uid=user?.id,host=$('mokiCreatorDocumentAdminList');if(!uid||!host)return;
  host.textContent='Loading private document queue…';
@@ -1189,11 +1210,29 @@ async function loadMokiCreatorDocumentAdminQueue(){
    const title=document.createElement('strong');title.textContent=(row.legal_name||'Creator')+' · '+String(row.document_type).replaceAll('_',' ');card.append(title);
    const meta=document.createElement('p');meta.textContent=(row.business_name?row.business_name+' · ':'')+row.mime_type+' · '+(Number(row.file_size_bytes)/1024).toFixed(1)+' KB · '+row.review_status+' · '+new Date(row.uploaded_at).toLocaleString('en-MY');card.append(meta);
    const open=document.createElement('button');open.type='button';open.textContent='Create secure 5-minute preview link';open.onclick=async()=>{open.disabled=true;try{const result=await client.storage.from('moki-creator-verification').createSignedUrl(row.storage_path,300);if(result.error)throw result.error;const link=document.createElement('a');link.href=result.data.signedUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open private document preview';card.append(link)}catch(e){meta.textContent+=' · Preview failed: '+e.message}finally{open.disabled=false}};card.append(open);
-   host.append(card);
+   const controls=document.createElement('div');controls.style.cssText='display:grid;gap:7px;margin-top:10px';
+   const select=document.createElement('select');select.dataset.docReviewStatus='1';select.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#111';
+   [['in_review','In review'],['accepted','Accept document only'],['rejected','Reject document']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)});select.value=row.review_status==='accepted'?'accepted':row.review_status==='rejected'?'rejected':'in_review';
+   const note=document.createElement('textarea');note.dataset.docReviewReason='1';note.maxLength=1000;note.rows=2;note.placeholder='Required review note / reason (3–1000 characters)';note.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box';
+   if(row.review_note)note.value=row.review_note;
+   const save=document.createElement('button');save.type='button';save.dataset.docReviewSave='1';save.textContent='Save document decision';save.onclick=()=>void reviewMokiCreatorDocument(row.id,card);
+   const result=document.createElement('small');result.dataset.docReviewResult='1';result.style.color='#666';result.textContent=row.reviewed_at?'Last reviewed '+new Date(row.reviewed_at).toLocaleString('en-MY')+(row.review_note?' · '+row.review_note:''):'Not reviewed yet';
+   controls.append(select,note,save,result);card.append(controls);host.append(card);
   }
  }catch(e){if(user?.id===uid)host.textContent='Document queue unavailable: '+e.message}
 }
+async function loadMokiCreatorDocumentAudit(){
+ const uid=user?.id,host=$('mokiCreatorDocumentAudit');if(!uid||!host)return;
+ host.textContent='Loading document decision audit…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_list_creator_verification_document_events',{p_limit:100});if(error)throw error;if(user?.id!==uid)return;
+  host.replaceChildren();const rows=Array.isArray(data)?data:[];
+  if(!rows.length){host.textContent='No document decisions recorded.';return}
+  rows.forEach(event=>{const line=document.createElement('article');line.style.cssText='border-top:1px solid #ddd;padding:8px 0';const title=document.createElement('strong');title.textContent=String(event.document_type||'document').replaceAll('_',' ')+' · '+String(event.event_action||'').replaceAll('_',' ');const detail=document.createElement('p');detail.style.cssText='margin:4px 0;color:#666';detail.textContent=(event.reason||'')+' · '+new Date(event.created_at).toLocaleString('en-MY');line.append(title,detail);host.append(line)});
+ }catch(e){if(user?.id===uid)host.textContent='Document audit unavailable: '+e.message}
+}
 $('mokiCreatorDocumentAdminRefresh')?.addEventListener('click',()=>void loadMokiCreatorDocumentAdminQueue());
+$('mokiCreatorDocumentAuditRefresh')?.addEventListener('click',()=>void loadMokiCreatorDocumentAudit());
 let mokiCreatorVerificationRows=[];
 async function recordMokiCreatorVerificationReview(creatorId,action,reason,button,status){
  const uid=user?.id;if(!uid)return;
