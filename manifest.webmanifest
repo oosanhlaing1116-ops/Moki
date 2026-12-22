@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Moki",
+  "short_name": "Moki",
+  "description": "Moki social video and messaging app",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10101c",
+  "theme_color": "#171729"
+}
