@@ -46,7 +46,17 @@ const $=id=>document.getElementById(id), client=supabase.createClient('https://m
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
 let mokiNetworkStatusTimer=null,mokiReconnectRefreshTimer=null;
 async function refreshMokiAfterReconnect(){
- const uid=user?.id;if(!uid||!navigator.onLine)return;
+ const uid=user?.id;if(!uid||!navigator.onLine||!authReady||profile?.account_status==='suspended')return;
+ // Rebuild every authenticated realtime channel after the browser regains network.
+ subscribeMokiAccountStatus(uid);
+ subscribeMokiFeed(uid);
+ subscribeMokiEngagement(uid);
+ subscribeMokiFollows(uid);
+ subscribeMokiFriends(uid);
+ subscribeMokiNotifications(uid);
+ subscribeMokiChat(uid);
+ subscribeMokiCalls(uid);
+ subscribeMokiPresence(uid);
  const tab=document.querySelector('.tab:not(.hidden)')?.id||'feed';
  const jobs=[loadNotifications()];
  if(tab==='feed')jobs.push(loadFeed());
