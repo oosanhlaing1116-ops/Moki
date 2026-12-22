@@ -3919,7 +3919,7 @@ adminButton.onclick=async()=>{
  enableButton.style.marginLeft='8px';enableButton.onclick=()=>void saveCommissionPolicy(true,enableButton);policyBox.append(enableButton);
  grid.append(policyBox);
  const {data:coinCatalog,error:coinCatalogError}=await client.rpc('moki_admin_get_paid_coin_catalog');
- if(coinCatalogError){card('Paid Coin Catalog','Unable to load: '+coinCatalogError.message)}
+ if(coinCatalogError){card('Paid Coin Catalog',['Unable to load: '+coinCatalogError.message])}
  else{
   const catalogBox=document.createElement('section');catalogBox.className='card';catalogBox.style.gridColumn='1 / -1';
   const catalogTitle=document.createElement('h3');catalogTitle.textContent='Real-money Coin Packages & Gift Catalog';catalogBox.append(catalogTitle);
