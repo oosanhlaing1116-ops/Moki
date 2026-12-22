@@ -419,7 +419,25 @@ $('register').onclick=async()=>{
  }catch(err){say('authMsg',err.message||'အကောင့်ဖွင့်မရပါ။','error')}
  finally{btn.disabled=false}
 };
-$('logout').onclick=async()=>{const {error}=await client.auth.signOut();if(error)alert(error.message);else start(null)};
+$('logout').onclick=async()=>{
+ const uid=user?.id;
+ try{
+  if(uid){
+   const registration=mokiServiceWorkerRegistration||(await navigator.serviceWorker?.getRegistration());
+   const subscription=await registration?.pushManager?.getSubscription();
+   if(subscription){
+    const removed=await client.from('moki_push_subscriptions').delete().eq('user_id',uid).eq('endpoint',subscription.endpoint);
+    if(removed.error)throw removed.error;
+    await subscription.unsubscribe();
+   }
+  }
+ }catch(e){
+  alert('Push Device ကို လုံခြုံစွာ ဖြုတ်မရသေးပါ။ အင်တာနက်စစ်ပြီး Logout ကို ထပ်နှိပ်ပါ။ '+(e.message||e));
+  return;
+ }
+ const {error}=await client.auth.signOut();
+ if(error)alert(error.message);else start(null);
+};
 $('suspendedLogout').onclick=()=>$('logout').click();
 $('checkSuspension').onclick=async()=>{
  if(!user)return;
