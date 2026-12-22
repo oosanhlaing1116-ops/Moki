@@ -1027,7 +1027,7 @@ window.addEventListener('online',updateMokiInboxConnection);
 window.addEventListener('offline',updateMokiInboxConnection);
 
 function switchTab(name,updateUrl=true,load=true){
- const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage'];
+ const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage','mokiOfflinePage'];
  if(!allowed.includes(name))name='feed';
  document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));
  $(name).classList.remove('hidden');
