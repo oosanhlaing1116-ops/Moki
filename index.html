@@ -370,7 +370,11 @@ function subscribeMokiChat(uid){
    if(activeChat===peer&&!$('chat').classList.contains('hidden'))void loadMessages();
    void updateChatBadge(uid);
   })
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_group_messages'},payload=>{if(user?.id===uid&&activeChat==='group:'+payload.new?.group_id&&!$('chat').classList.contains('hidden'))void loadMessages()})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_group_messages'},payload=>{
+   if(user?.id!==uid)return;
+   if(activeChat==='group:'+payload.new?.group_id&&!$('chat').classList.contains('hidden'))void loadMessages();
+   else void loadMokiGroups();
+  })
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_group_members'},payload=>{
    if(user?.id!==uid)return;
    const row=payload.new||payload.old||{};
@@ -577,14 +581,26 @@ async function loadMokiGroups(){
  if(user?.id!==uid)return;if(m.error){out.textContent=m.error.message;return}
  if(!m.data?.length)return;
  const ids=m.data.map(x=>x.group_id);
- const [groups,members]=await Promise.all([client.from('moki_groups').select('id,name').in('id',ids),client.from('moki_group_members').select('group_id,user_id').in('group_id',ids)]);
+ const [groups,members,unreadResult]=await Promise.all([
+  client.from('moki_groups').select('id,name').in('id',ids),
+  client.from('moki_group_members').select('group_id,user_id').in('group_id',ids),
+  client.rpc('moki_group_unread_counts')
+ ]);
  if(user?.id!==uid)return;if(groups.error||members.error){out.textContent=(groups.error||members.error).message;return}
+ const unread=new Map((unreadResult.error?[]:(unreadResult.data||[])).map(x=>[x.group_id,Number(x.unread_count)||0]));
  for(const g of groups.data||[]){
   const count=(members.data||[]).filter(x=>x.group_id===g.id).length;
   const row=document.createElement('div');row.className='person';
-  const label=document.createElement('div');label.className='grow';label.textContent='👥 '+g.name+' · '+count+' members';
+  const label=document.createElement('div');label.className='grow';label.textContent='👥 '+g.name+' · '+count+' members'+(unread.get(g.id)?' · '+unread.get(g.id)+' unread':'');
+  if(unread.get(g.id)){label.style.fontWeight='700';label.style.color='var(--accent,#0a84ff)'}
   const btn=document.createElement('button');btn.textContent='Open';btn.onclick=()=>openMokiGroup(g.id,g.name);row.append(label,btn);out.append(row);
  }
+}
+async function markMokiGroupRead(uid,gid){
+ if(user?.id!==uid||activeChat!=='group:'+gid||$('chat').classList.contains('hidden'))return;
+ const r=await client.from('moki_group_reads').upsert({group_id:gid,user_id:uid,last_read_at:new Date().toISOString()},{onConflict:'group_id,user_id'});
+ if(r.error){console.warn('Moki group read marker:',r.error);return}
+ if(user?.id===uid)void loadMokiGroups();
 }
 async function createMokiGroup(){
  if(!user)return;
@@ -616,6 +632,7 @@ async function loadMokiGroupMessages(uid,gid,rev){
  const names=new Map((pr.data||[]).map(x=>[x.id,x.display_name||x.username||'Moki user']));
  const html=rows.map(m=>'<div class="bubble '+(m.sender_id===uid?'mine':'')+'"><small style="font-weight:600">'+esc(names.get(m.sender_id)||'Moki user')+'</small><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m.content)+'</div><div><small>'+time(m.created_at)+'</small></div></div>').join('')||'<small>Group ထဲမှာ ပထမဆုံး Message ပို့လိုက်ပါ။</small>';
  if(out.innerHTML!==html){const bottom=out.scrollHeight-out.scrollTop-out.clientHeight<80;out.innerHTML=html;if(bottom)out.scrollTop=out.scrollHeight}
+ await markMokiGroupRead(uid,gid);
 }
 async function loadChatPeople(){
  if(!user)return;const uid=user.id;
