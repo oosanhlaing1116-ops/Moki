@@ -2688,8 +2688,25 @@ function mokiLiveCount(){
  manager.hidden=!mokiLiveStreamId;
  manager.replaceChildren();
  if(!mokiLiveStreamId)return;
- if(!connected.length){const empty=document.createElement('small');empty.textContent='Connected viewers မရှိသေးပါ။';manager.append(empty);return}
  const heading=document.createElement('strong');heading.textContent='Viewer management';manager.append(heading);
+ const historyButton=document.createElement('button');historyButton.type='button';historyButton.textContent='Moderation history';historyButton.style.cssText='background:#333;color:#fff;border-radius:16px;padding:7px 10px';
+ const historyPanel=document.createElement('div');historyPanel.hidden=true;historyPanel.style.cssText='display:grid;gap:5px;font-size:12px';
+ historyButton.onclick=async()=>{
+  historyButton.disabled=true;historyPanel.hidden=false;historyPanel.replaceChildren();
+  const loading=document.createElement('small');loading.textContent='မှတ်တမ်းရယူနေသည်…';historyPanel.append(loading);
+  const result=await client.rpc('moki_live_host_list_moderation_events',{p_stream_id:mokiLiveStreamId,p_limit:20});
+  historyButton.disabled=false;historyPanel.replaceChildren();
+  if(result.error){const error=document.createElement('small');error.textContent='မှတ်တမ်းမရပါ: '+result.error.message;historyPanel.append(error);return}
+  if(!result.data?.length){const empty=document.createElement('small');empty.textContent='Moderation မှတ်တမ်းမရှိသေးပါ။';historyPanel.append(empty);return}
+  for(const event of result.data){
+   const line=document.createElement('div');line.style.cssText='padding:6px;border-bottom:1px solid #555';
+   const action=event.action==='viewer_banned'?'Viewer Blocked':event.action==='viewer_muted'?'Comment Muted':'Comment Unmuted';
+   line.textContent=action+' · '+String(event.viewer_id).slice(0,8)+' · '+new Date(event.created_at).toLocaleString();
+   historyPanel.append(line);
+  }
+ };
+ manager.append(historyButton,historyPanel);
+ if(!connected.length){const empty=document.createElement('small');empty.textContent='Connected viewers မရှိသေးပါ။';manager.append(empty);return}
  for(const [viewer] of connected){
   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid #555;border-radius:8px';
   const label=document.createElement('span');label.textContent='Viewer · '+viewer.slice(0,8);
@@ -2704,6 +2721,17 @@ function mokiLiveCount(){
    if(result.error){alert('Mute မအောင်မြင်ပါ: '+result.error.message);mute.disabled=false;return}
    mute.textContent='Muted · 10 min';mokiLiveChatLine('LIVE moderation','Viewer comment ကို ၁၀ မိနစ်ပိတ်ထားပါတယ်။');
   };
+  const unmute=document.createElement('button');unmute.type='button';unmute.textContent='Unmute';
+  unmute.style.cssText='background:#444;color:#fff;border-radius:16px;padding:7px 10px';
+  unmute.onclick=async()=>{
+   const streamId=mokiLiveStreamId;if(!streamId)return;
+   unmute.disabled=true;
+   const result=await client.rpc('moki_live_host_unmute_viewer',{p_stream_id:streamId,p_viewer_id:viewer});
+   if(mokiLiveStreamId!==streamId)return;
+   if(result.error){alert('Unmute မအောင်မြင်ပါ: '+result.error.message);unmute.disabled=false;return}
+   unmute.textContent=result.data?.unmuted?'Unmuted':'Not muted';
+   mokiLiveChatLine('LIVE moderation',result.data?.unmuted?'Viewer comment ကို ပြန်ဖွင့်လိုက်ပါပြီ။':'ဒီ Viewer မှာ Mute မရှိပါ။');
+  };
   const kick=document.createElement('button');kick.type='button';kick.textContent='Remove & block';kick.style.cssText='background:#8b2525;color:#fff;border-radius:16px;padding:7px 10px';
   kick.onclick=async()=>{
    const streamId=mokiLiveStreamId;
@@ -2717,7 +2745,7 @@ function mokiLiveCount(){
    if(pc)mokiLiveDropPeer(viewer,pc);
    mokiLiveChatLine('LIVE moderation','Viewer ကို Host က ဖယ်ရှားထားပါတယ်။');
   };
-  actions.append(mute,kick);row.append(label,actions);manager.append(row);
+  actions.append(mute,unmute,kick);row.append(label,actions);manager.append(row);
  }
 }
 async function mokiLiveHostSignal(row){
