@@ -352,6 +352,21 @@ function subscribeMokiChat(uid){
    void updateChatBadge(uid);
   })
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_group_messages'},payload=>{if(user?.id===uid&&activeChat==='group:'+payload.new?.group_id&&!$('chat').classList.contains('hidden'))void loadMessages()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'moki_group_members'},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||payload.old||{};
+   if(activeChat==='group:'+row.group_id){
+    if(payload.eventType==='DELETE'&&row.user_id===uid){activeChat=null;$('chatArea').classList.add('hidden');groupManageBtn.classList.add('hidden');$('chatTitle').textContent='';}
+    else if(!$('chat').classList.contains('hidden'))void loadMessages();
+   }
+   void loadMokiGroups();
+  })
+  .on('postgres_changes',{event:'*',schema:'public',table:'moki_groups'},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||payload.old||{};
+   if(activeChat==='group:'+row.id&&payload.new?.name)$('chatTitle').textContent='👥 '+payload.new.name;
+   void loadMokiGroups();
+  })
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_message_reactions'},payload=>{
    if(user?.id===uid&&activeChat&&!$('chat').classList.contains('hidden'))void loadMessages();
   })
