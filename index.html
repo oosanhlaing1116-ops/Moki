@@ -582,11 +582,23 @@ async function loadMessages(){
  const r=await client.from('messages').select('*').or('and(sender_id.eq.'+uid+',receiver_id.eq.'+peer+'),and(sender_id.eq.'+peer+',receiver_id.eq.'+uid+')').order('created_at',{ascending:false}).limit(100);
  if(user?.id!==uid||activeChat!==peer||rev!==chatRevision)return;
  const el=$('chatMessages');if(r.error){el.textContent=r.error.message;return}
- const html=(r.data||[]).reverse().map(m=>'<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div></div>').join('')||'<small>Start a conversation</small>';
+ const html=(r.data||[]).reverse().map(m=>'<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div>'+(m.sender_id===uid?'<button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>').join('')||'<small>Start a conversation</small>';
  if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}
  if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
 }
 
+$('chatMessages').addEventListener('click',async event=>{
+ const button=event.target.closest('.moki-delete-message');
+ if(!button||button.disabled)return;
+ const messageId=button.dataset.messageId,uid=user?.id,peer=activeChat;
+ if(!uid||!peer||!messageId||!confirm('ဒီစာကို နှစ်ဖက်လုံးအတွက် ဖျက်မလား?'))return;
+ button.disabled=true;
+ try{
+  const result=await client.from('messages').delete().eq('id',messageId).eq('sender_id',uid).eq('receiver_id',peer);
+  if(result.error)throw result.error;
+  if(user?.id===uid&&activeChat===peer)await loadMessages();
+ }catch(error){alert('စာဖျက်မရပါ: '+error.message);button.disabled=false}
+});
 $('messageText').addEventListener('input',()=>{const active=$('messageText').value.length>0;void sendMokiTyping(active);if(typingStopTimer)clearTimeout(typingStopTimer);if(active)typingStopTimer=setTimeout(()=>void sendMokiTyping(false),2200)});
 $('sendForm').onsubmit=async e=>{e.preventDefault();const content=$('messageText').value.trim(),peer=activeChat,uid=user?.id,b=$('sendForm').querySelector('button');if(!content||!peer||!uid||b.disabled)return;b.disabled=true;try{const r=await client.from('messages').insert({sender_id:uid,receiver_id:peer,content});if(r.error)throw r.error;if(user?.id===uid&&activeChat===peer){if($('messageText').value.trim()===content)$('messageText').value='';await loadMessages();$('chatMessages').scrollTop=$('chatMessages').scrollHeight}if(user?.id===uid)await notify(peer,'message',null,'Message အသစ်ရောက်ရှိနေသည်။')}catch(err){alert(err.message)}finally{b.disabled=false}};
 $('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=path}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
