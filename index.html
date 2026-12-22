@@ -4343,7 +4343,56 @@ $('watchHistory').onclick=async()=>{
  }
 };
 $('blockedUsers').onclick=async()=>{if(!user)return;const uid=user.id,grid=$('myVideos');grid.textContent='Loading…';const r=await client.from('moki_blocks').select('blocked_id').eq('user_id',uid);if(user?.id!==uid)return;if(r.error){grid.textContent=r.error.message;return}const ids=r.data.map(x=>x.blocked_id);if(!ids.length){grid.textContent='No blocked users';return}const p=await client.from('profiles').select('id,username,display_name').in('id',ids);if(user?.id!==uid)return;grid.replaceChildren();for(const id of ids){const name=p.data?.find(x=>x.id===id);const b=document.createElement('button');b.textContent=(name?.display_name||name?.username||id)+' · Unblock';b.style.aspectRatio='auto';b.onclick=async()=>{if(user?.id!==uid)return;const d=await client.from('moki_blocks').delete().eq('user_id',uid).eq('blocked_id',id);if(d.error)alert(d.error.message);else $('blockedUsers').click()};grid.append(b)}};
-const adminButton=document.createElement('button');adminButton.textContent='Admin Dashboard';$('blockedUsers').after(adminButton);const accountButton=document.createElement('button');accountButton.textContent='Manage Accounts';adminButton.after(accountButton);
+const adminButton=document.createElement('button');adminButton.textContent='Admin Dashboard';$('blockedUsers').after(adminButton);
+const reportsButton=document.createElement('button');reportsButton.type='button';reportsButton.textContent='Content Reports';adminButton.after(reportsButton);
+reportsButton.onclick=async()=>{
+ if(!user)return;
+ const uid=user.id,grid=$('myVideos');reportsButton.disabled=true;grid.textContent='Content Reports စစ်ဆေးနေသည်…';
+ try{
+  const status=document.createElement('select');status.style.cssText='width:100%;padding:10px;margin:8px 0;border-radius:8px';
+  [['pending','Pending'],['reviewed','Reviewed'],['dismissed','Dismissed'],['all','All reports']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;status.append(o)});
+  const heading=document.createElement('h3');heading.textContent='Content Reports & Moderation';
+  const note=document.createElement('p');note.textContent='Review user-submitted reports. Actions are recorded in an admin audit log; posts are not automatically deleted.';
+  const list=document.createElement('div');list.style.cssText='display:grid;gap:12px';
+  grid.replaceChildren(heading,note,status,list);
+  const load=async()=>{
+   list.textContent='Loading reports…';
+   const {data,error}=await client.rpc('moki_admin_list_reports',{p_status:status.value,p_limit:100});
+   if(user?.id!==uid)return;
+   if(error){list.textContent='Admin access / report load error: '+error.message;return}
+   list.replaceChildren();
+   const rows=Array.isArray(data)?data:[];
+   if(!rows.length){list.textContent='No reports in this filter.';return}
+   for(const report of rows){
+    const card=document.createElement('article');card.className='card';card.style.cssText='padding:14px;border:1px solid #ddd;border-radius:12px';
+    const title=document.createElement('strong');title.textContent='Status: '+String(report.status||'pending').toUpperCase()+' · '+new Date(report.created_at).toLocaleString();
+    const details=document.createElement('p');details.textContent='Reporter: '+(report.reporter_name||report.reporter_id)+' · Post owner: '+(report.post_owner_name||report.post_owner_id||'Unknown');
+    const reason=document.createElement('p');reason.textContent='Report reason: '+String(report.reason||'');
+    const body=document.createElement('p');body.textContent='Post: '+String(report.post_content||'[Post unavailable]').slice(0,1200);
+    card.append(title,details,reason,body);
+    if(report.media_url){const link=document.createElement('a');link.href=report.media_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open reported media';card.append(link)}
+    if(report.resolution_note){const resolution=document.createElement('p');resolution.textContent='Admin note: '+report.resolution_note;card.append(resolution)}
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
+    for(const [next,label] of [['reviewed','Mark reviewed'],['dismissed','Dismiss report'],['pending','Reopen']]){
+     if(next===report.status)continue;
+     const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.onclick=async()=>{
+      const adminNote=prompt('Admin review note (optional):')||'';
+      btn.disabled=true;
+      const result=await client.rpc('moki_admin_review_report',{p_reporter_id:report.reporter_id,p_post_id:report.post_id,p_status:next,p_note:adminNote});
+      if(user?.id!==uid)return;
+      if(result.error){alert('Report update failed: '+result.error.message);btn.disabled=false;return}
+      await load();
+     };
+     actions.append(btn);
+    }
+    card.append(actions);list.append(card);
+   }
+  };
+  status.onchange=()=>void load();await load();
+ }catch(e){if(user?.id===uid)grid.textContent='Content Reports error: '+(e.message||e)}
+ finally{reportsButton.disabled=false}
+};
+const accountButton=document.createElement('button');accountButton.textContent='Manage Accounts';adminButton.after(accountButton);
 const pushDevicesButton=document.createElement('button');pushDevicesButton.textContent='Push Devices';accountButton.after(pushDevicesButton);
 pushDevicesButton.onclick=async()=>{
  if(!user)return;
