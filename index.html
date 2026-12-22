@@ -339,7 +339,8 @@ async function openPublicProfile(profileId){
   let isFollowing=!!ownFollow.data;
   const follow=$('publicFollow');follow.textContent=isFollowing?'Following ✓':'Follow +';follow.disabled=!!ownFollow.error;
   follow.onclick=async()=>{
-   if(user?.id!==uid||follow.disabled)return;follow.disabled=true;
+   if(user?.id!==uid||follow.disabled)return;
+   if(!navigator.onLine){msg.textContent='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Follow မပြောင်းလဲရသေးပါ။';return;}follow.disabled=true;
    try{
     const result=isFollowing?await client.from('follows').delete().eq('follower_id',uid).eq('following_id',profileId):await client.from('follows').insert({follower_id:uid,following_id:profileId});
     if(result.error)throw result.error;
@@ -658,8 +659,9 @@ $('publish').onclick=async()=>{
   say('postMsg',e.message,'error');
  }finally{$('publish').disabled=false}
 };
-window.toggleLike=async(id,liked)=>{const r=liked?await client.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id):await client.from('post_likes').insert({post_id:id,user_id:user.id});if(r.error)alert(r.error.message);else{if(!liked){const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'like',id,'သင့် Post ကို Like ပေးထားသည်။')}loadFeed()}};
+window.toggleLike=async(id,liked)=>{if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Like မပြောင်းလဲရသေးပါ။');return}const r=liked?await client.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id):await client.from('post_likes').insert({post_id:id,user_id:user.id});if(r.error)alert(r.error.message);else{if(!liked){const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'like',id,'သင့် Post ကို Like ပေးထားသည်။')}loadFeed()}};
 window.deletePost=async id=>{
+ if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Post မဖျက်ရသေးပါ။');return}
  if(!confirm('ဒီ Post ကို ဖျက်မှာသေချာပါသလား?'))return;
  try{
   const found=await client.from('posts').select('user_id,media_url').eq('id',id).single();
@@ -676,7 +678,7 @@ window.deletePost=async id=>{
  }catch(error){alert('Post မဖျက်နိုင်ပါ: '+error.message)}
 };
 window.toggleComments=async id=>{$('comments-'+id).classList.toggle('hidden');const r=await client.from('comments').select('id,content,created_at,profiles!comments_user_profile_fkey(username,display_name)').eq('post_id',id).order('created_at');if(r.error)return alert(r.error.message);$('commentlist-'+id).innerHTML=r.data.map(c=>'<div class="comment"><b>'+esc(c.profiles?.display_name||c.profiles?.username||'Member')+'</b> '+esc(c.content)+'<div><small>'+time(c.created_at)+'</small></div></div>').join('')||'<small>No comments yet</small>'};
-window.addComment=async(e,id)=>{e.preventDefault();const input=$('comment-'+id),content=input.value.trim();if(!content)return;const r=await client.from('comments').insert({post_id:id,user_id:user.id,content});if(r.error)alert(r.error.message);else{input.value='';const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'comment',id,'သင့် Post တွင် Comment ရေးထားသည်။');$('comments-'+id).classList.add('hidden');await toggleComments(id)}};
+window.addComment=async(e,id)=>{e.preventDefault();if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Comment မပို့ရသေးပါ။');return}const input=$('comment-'+id),content=input.value.trim();if(!content)return;const r=await client.from('comments').insert({post_id:id,user_id:user.id,content});if(r.error)alert(r.error.message);else{input.value='';const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'comment',id,'သင့် Post တွင် Comment ရေးထားသည်။');$('comments-'+id).classList.add('hidden');await toggleComments(id)}};
 async function notify(to,kind,post_id,message){await client.from('notifications').insert({user_id:to,actor_id:user.id,kind,post_id,message})}
 let searchRevision=0;
 const searchMode=document.createElement('select');searchMode.innerHTML='<option value="people">Accounts</option><option value="posts">Videos & Photos</option>';$('peopleSearch').before(searchMode);
@@ -701,7 +703,7 @@ $('searchPeople').onclick=async()=>{
  if(!people.length)out.textContent='No users found';
  }catch(e){if(current())out.textContent=e.message}
 };
-window.toggleFollow=async(id,following)=>{const r=following?await client.from('follows').delete().eq('follower_id',user.id).eq('following_id',id):await client.from('follows').insert({follower_id:user.id,following_id:id});if(r.error)alert(r.error.message);else $('searchPeople').click();if(!following){await notify(id,'follow',null,'သင့်ကို Follow လုပ်ထားသည်။')}};
+window.toggleFollow=async(id,following)=>{if(!navigator.onLine){alert('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Follow အခြေအနေ မပြောင်းလဲရသေးပါ။');return}const r=following?await client.from('follows').delete().eq('follower_id',user.id).eq('following_id',id):await client.from('follows').insert({follower_id:user.id,following_id:id});if(r.error)alert(r.error.message);else $('searchPeople').click();if(!following){await notify(id,'follow',null,'သင့်ကို Follow လုပ်ထားသည်။')}};
 window.addFriend=id=>{if(!user?.id||!id)return;openPublicProfile(id)};
 function subscribeMokiFriends(uid){
  if(!uid||user?.id!==uid)return;
