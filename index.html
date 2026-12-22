@@ -992,12 +992,25 @@ async function loadMokiAdminPayoutQueue(){
    :'Staging transfers are disabled. Enabling this switch does not enable live payouts.';
   host.replaceChildren();
   const rows=Array.isArray(queue.data)?queue.data:[];
-  if(!rows.length){host.textContent='No payout requests in the review queue.';await loadMokiPayoutAuditHistory();return}
+  const counts=rows.reduce((acc,row)=>{const key=String(row.status||'unknown').toLowerCase();acc[key]=(acc[key]||0)+1;return acc},{});
+  const summary=document.createElement('p');
+  summary.style.cssText='font-size:12px;color:#555;line-height:1.7';
+  summary.textContent='Pending '+(counts.requested||0)+' · Approved '+(counts.approved||0)+' · Processing '+(counts.processing||0)+' · Failed '+(counts.failed||0)+' · Completed '+((counts.paid||0)+(counts.completed||0))+' · Recent history '+rows.length;
+  host.append(summary);
+  if(!rows.length){const empty=document.createElement('p');empty.textContent='No payout requests in the queue or recent history.';host.append(empty);await loadMokiPayoutAuditHistory();return}
   rows.forEach(row=>{
    const card=document.createElement('div');card.style.cssText='border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0';
    const title=document.createElement('strong');title.textContent=(row.legal_name||'Creator')+' · RM'+(Number(row.amount_minor||0)/100).toFixed(2);
-   const meta=document.createElement('p');meta.textContent=(row.creator_type||'')+(row.business_name?' · '+row.business_name:'')+' · '+String(row.status||'').toUpperCase()+' · Holder: '+(row.bank_name||'pending')+' · ending '+(row.bank_last4||'••••');
+   const meta=document.createElement('p');meta.textContent=(row.creator_type||'')+(row.business_name?' · '+row.business_name:'')+' · '+String(row.status||'').toUpperCase()+' · Holder: '+(row.bank_name||'pending')+' · ending '+(row.bank_last4||'••••')+' · Requested '+new Date(row.requested_at).toLocaleString('en-MY')+' · '+Number(row.age_hours||0)+'h old';
    card.append(title,meta);
+   if(row.stale_processing){
+    const stale=document.createElement('p');stale.style.cssText='color:#9a6700;font-weight:600;font-size:12px';
+    stale.textContent='Needs attention: processing has not been checked in over 30 minutes. Verify provider status before any further action.';card.append(stale);
+   }
+   if(row.failure_code||row.provider_transfer_error||row.rejection_reason){
+    const issue=document.createElement('p');issue.style.cssText='font-size:12px;color:#666';
+    issue.textContent='Issue: '+[row.failure_code,row.provider_transfer_error,row.rejection_reason].filter(Boolean).join(' · ');card.append(issue);
+   }
    if(row.status==='requested'){
     const reason=document.createElement('input');reason.placeholder='Reason required to reject';reason.maxLength=500;reason.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin:6px 0';
     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
