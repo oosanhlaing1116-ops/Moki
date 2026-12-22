@@ -1034,6 +1034,11 @@ function subscribeMokiChat(uid){
    if(activeChat==='group:'+payload.new?.group_id&&!$('chat').classList.contains('hidden'))void loadMessages();
    else void loadMokiGroups();
   })
+  .on('postgres_changes',{event:'*',schema:'public',table:'moki_group_reads'},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||payload.old||{};
+   if(row.group_id)void loadMokiGroups();
+  })
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_group_members'},payload=>{
    if(user?.id!==uid)return;
    const row=payload.new||payload.old||{};
