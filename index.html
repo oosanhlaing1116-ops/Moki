@@ -1737,7 +1737,7 @@ async function mokiLiveJoin(item){
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
   if(!mokiLiveScreenActive(uid)||mokiLiveViewerPc!==pc)return;
   await mokiLiveSend(item.id,item.host_id,'join',{});$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='LIVE'
-  $('mokiLeaveLive').hidden=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');void mokiLiveLoadGiftOptions();void mokiLiveRefreshGiftBalance();
+  $('mokiLeaveLive').hidden=false;$('mokiLiveSendGift').disabled=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');void mokiLiveLoadGiftOptions();void mokiLiveRefreshGiftBalance();
  }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);if(mokiLiveViewerStreamId===item.id)await mokiLiveLeave()}finally{mokiLiveJoining=false}
 }
 async function mokiLiveViewerSignal(row){
@@ -1767,7 +1767,7 @@ async function mokiLiveLeave(notify=true){
  if(channel)void client.removeChannel(channel).catch(()=>{});
  if(notify&&oldStream&&oldHost&&user)void mokiLiveSend(oldStream,oldHost,'leave',{}).catch(()=>{});
  mokiLiveViewerId=null;mokiLiveViewerStreamId=null;mokiLiveIceQueues.delete('viewer');$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='Viewers: 0';
- $('mokiLiveViewerVideo').pause();$('mokiLiveViewerVideo').srcObject=null;$('mokiLiveViewerVideo').hidden=true;$('mokiLeaveLive').hidden=true;
+ $('mokiLiveViewerVideo').pause();$('mokiLiveViewerVideo').srcObject=null;$('mokiLiveViewerVideo').hidden=true;$('mokiLeaveLive').hidden=true;$('mokiLiveSendGift').disabled=true;$('mokiLiveGiftStatus').textContent='LIVE ကြည့်ရှုသူအဖြစ် ဝင်ပြီးမှ Gift ပို့နိုင်ပါတယ်။';
  mokiLiveStatus('LIVE မှ ထွက်ပြီးပါပြီ။');
 }
 document.querySelectorAll('[data-bottom-mode]').forEach(b=>b.onclick=()=>{
@@ -1788,7 +1788,7 @@ for(const [id,kind,on,off] of [['mokiLiveMic','audio','Mute mic','Unmute mic'],[
 $('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
 $('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
 
-let mokiLiveGiftCatalog=[];
+let mokiLiveGiftCatalog=[],mokiLivePendingGift=null;
 async function mokiLiveLoadGiftOptions(){
  const select=$('mokiLiveGiftSelect');select.replaceChildren(new Option('Loading gifts…',''));
  const {data,error}=await client.from('moki_test_gift_catalog').select('code,label,coin_cost').order('coin_cost');
@@ -1810,10 +1810,12 @@ $('mokiLiveSendGift').onclick=async()=>{
  if(sender===recipient){$('mokiLiveGiftStatus').textContent='ကိုယ့် LIVE ကို ကိုယ် Gift ပို့လို့မရပါ။';return}
  button.disabled=true;$('mokiLiveGiftStatus').textContent='Sending test gift…';
  try{
-  const request=crypto.randomUUID();
-  const {data,error}=await client.rpc('moki_test_send_gift',{p_sender:sender,p_recipient:recipient,p_code:code,p_request:request});
+  const requestKey=sender+':'+recipient+':'+code;
+  if(!mokiLivePendingGift||mokiLivePendingGift.key!==requestKey)mokiLivePendingGift={key:requestKey,id:crypto.randomUUID()};
+  const {data,error}=await client.rpc('moki_test_send_gift',{p_sender:sender,p_recipient:recipient,p_code:code,p_request:mokiLivePendingGift.id});
   if(user?.id!==sender||mokiLiveViewerStreamId!==stream)return;
   if(error)throw error;
+  mokiLivePendingGift=null;
   await mokiLiveRefreshGiftBalance();
   mokiLiveChatLine('You sent 🎁',gift.label+' · '+gift.coin_cost+' Coins');
   $('mokiLiveGiftStatus').textContent='Gift ပို့ပြီးပါပြီ။ Creator အတွက် test Diamonds စာရင်းသွင်းထားပါတယ်။';
