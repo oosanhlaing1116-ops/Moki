@@ -2583,7 +2583,7 @@ $('cameraSoundPreview').onclick=async()=>{
 };
 $('cameraClearSound').onclick=()=>{mokiCameraSoundFile=null;if(mokiCameraSoundUrl)URL.revokeObjectURL(mokiCameraSoundUrl);mokiCameraSoundUrl=null;$('cameraSoundName').textContent='No sound selected';$('cameraSoundInput').value=''};
 $('cameraSoundClose').onclick=()=>$('cameraSoundPanel').hidden=true;
-let mokiLiveStreamId=null,mokiLiveChannel=null,mokiLiveHostStream=null,mokiLiveViewerPc=null,mokiLiveViewerId=null,mokiLiveViewerStreamId=null,mokiLiveCanvasStream=null,mokiLiveDrawFrame=0;
+let mokiLiveStreamId=null,mokiLiveChannel=null,mokiLiveHostStream=null,mokiLiveViewerPc=null,mokiLiveViewerId=null,mokiLiveViewerStreamId=null,mokiLiveCanvasStream=null,mokiLiveDrawFrame=0,mokiLiveHeartbeatTimer=null;
 const mokiLiveHostPeers=new Map(),mokiLiveIceQueues=new Map();
 function mokiLiveStatus(message){$('mokiLiveStatus').textContent=message}
 async function mokiLiveSend(streamId,recipientId,type,payload=null){
@@ -2668,7 +2668,10 @@ async function mokiLiveStartHost(){
    });
   mokiLiveChannel=channel;
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
+  if(mokiLiveHeartbeatTimer)clearInterval(mokiLiveHeartbeatTimer);
+  mokiLiveHeartbeatTimer=setInterval(async()=>{const stream=mokiLiveStreamId,host=user?.id;if(!stream||!host)return;const beat=await client.rpc('moki_live_host_heartbeat',{p_stream_id:stream});if(user?.id!==host||mokiLiveStreamId!==stream)return;if(beat.error||!beat.data?.active)mokiLiveStatus('LIVE connection heartbeat မအောင်မြင်ပါ။ Internet စစ်ဆေးပါ။')},20000);
  }catch(e){
+  if(mokiLiveHeartbeatTimer){clearInterval(mokiLiveHeartbeatTimer);mokiLiveHeartbeatTimer=null}
   if(mokiLiveChannel){const channel=mokiLiveChannel;mokiLiveChannel=null;void client.removeChannel(channel).catch(()=>{})}
   for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();mokiStopLiveProcessedStream();
   if(mokiLiveStreamId)await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',mokiLiveStreamId).eq('host_id',user.id);
@@ -2793,7 +2796,7 @@ async function mokiLiveHostSignal(row){
 }
 async function mokiLiveStopHost(){
  const id=mokiLiveStreamId,uid=user?.id;if(!id||$('mokiStopLive').disabled)return;
- mokiLivePendingPeers.clear();for(const timer of mokiLiveHostTimers.values())clearTimeout(timer);mokiLiveHostTimers.clear();$('mokiStopLive').disabled=true;
+ mokiLivePendingPeers.clear();for(const timer of mokiLiveHostTimers.values())clearTimeout(timer);mokiLiveHostTimers.clear();if(mokiLiveHeartbeatTimer){clearInterval(mokiLiveHeartbeatTimer);mokiLiveHeartbeatTimer=null}$('mokiStopLive').disabled=true;
  for(const viewer of mokiLiveHostPeers.keys())void mokiLiveSend(id,viewer,'leave',{}).catch(()=>{});
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
@@ -2805,6 +2808,9 @@ let mokiLiveListRequest=0;
 async function mokiLiveLoadList(){
  const request=++mokiLiveListRequest,uid=user?.id;if(!uid)return;
  const box=$('mokiLiveList');box.querySelectorAll('.moki-live-item,.moki-live-list-message').forEach(x=>x.remove());
+ const cleanup=await client.rpc('moki_live_cleanup_stale_streams');
+ if(request!==mokiLiveListRequest||!mokiLiveScreenActive(uid))return;
+ if(cleanup.error){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">LIVE status စစ်ဆေးမရပါ: '+esc(cleanup.error.message)+'</p>');return}
  const {data,error}=await client.from('moki_live_streams').select('id,host_id,title,created_at').eq('status','live').order('created_at',{ascending:false}).limit(30);
  if(request!==mokiLiveListRequest||!mokiLiveScreenActive(uid))return;
  if(error){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">'+esc(error.message)+'</p>');return}
