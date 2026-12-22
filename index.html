@@ -1317,8 +1317,15 @@ async function loadMokiGroupMessages(uid,gid,rev){
  const pr=ids.length?await client.from('profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
  if(user?.id!==uid||activeChat!=='group:'+gid||rev!==chatRevision)return;
  const names=new Map((pr.data||[]).map(x=>[x.id,x.display_name||x.username||'Moki user']));
- const html=rows.map(m=>'<div class="bubble '+(m.sender_id===uid?'mine':'')+'"><small style="font-weight:600">'+esc(names.get(m.sender_id)||'Moki user')+'</small><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m.content)+'</div><div><small>'+time(m.created_at)+'</small></div></div>').join('')||'<small>Group ထဲမှာ ပထမဆုံး Message ပို့လိုက်ပါ။</small>';
+ const html=rows.map(m=>{
+  const attachment=parseMokiChatAttachment(m.content);
+  const body=attachment
+   ?'<div class="moki-chat-attachment" data-path="'+esc(attachment.path)+'" data-name="'+esc(attachment.name||'Attachment')+'" data-mime="'+esc(attachment.mime)+'" data-caption="'+esc(attachment.caption||'')+'" style="margin:6px 0;padding:8px;border-radius:9px;background:rgba(127,127,127,.10)">📎 '+esc(attachment.name||'Attachment')+' · Loading…</div>'
+   :'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(m.content)+'</div>';
+  return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'"><small style="font-weight:600">'+esc(names.get(m.sender_id)||'Moki user')+'</small>'+body+'<div><small>'+time(m.created_at)+'</small></div></div>';
+ }).join('')||'<small>Group ထဲမှာ ပထမဆုံး Message ပို့လိုက်ပါ။</small>';
  if(out.innerHTML!==html){const bottom=out.scrollHeight-out.scrollTop-out.clientHeight<80;out.innerHTML=html;if(bottom)out.scrollTop=out.scrollHeight}
+ await hydrateMokiGroupAttachmentNodes(out);
  await markMokiGroupRead(uid,gid);
 }
 async function loadChatPeople(){
@@ -1455,7 +1462,7 @@ window.openMokiGroup=async(id,name)=>{
  const access=await client.from('moki_group_members').select('user_id').eq('group_id',id).eq('user_id',uid).maybeSingle();
  if(user?.id!==uid)return;
  if(access.error||!access.data){alert('ဒီ Group ကို ဝင်ကြည့်ခွင့်မရှိပါ၊ သို့မဟုတ် Block လုံခြုံရေးကန့်သတ်ထားပါတယ်။');await loadMokiGroups();return}
- chatRevision++;stopMokiTyping();clearMokiReply();activeChat='group:'+id;window.mokiActiveGroup=true;groupManageBtn.classList.remove('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent='👥 '+name;$('chatMessages').textContent='Loading group…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');$('messageSearch').classList.add('hidden');$('pinnedMessage').classList.add('hidden');$('replyPreview').classList.add('hidden');$('chatAttachment').parentElement.classList.add('hidden');await loadMessages()};
+ chatRevision++;stopMokiTyping();clearMokiReply();activeChat='group:'+id;window.mokiActiveGroup=true;groupManageBtn.classList.remove('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent='👥 '+name;$('chatMessages').textContent='Loading group…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');$('messageSearch').classList.add('hidden');$('pinnedMessage').classList.add('hidden');$('replyPreview').classList.add('hidden');$('chatAttachment').parentElement.classList.remove('hidden');await loadMessages()};
 function filterMokiMessages(){const term=$('messageSearch').value.trim().toLocaleLowerCase();document.querySelectorAll('#chatMessages .bubble').forEach(bubble=>{bubble.style.display=!term||bubble.textContent.toLocaleLowerCase().includes(term)?'':'none'})}
 $('messageSearch').addEventListener('input',filterMokiMessages);
 const backChat=document.createElement('button');backChat.textContent='‹ Inbox';backChat.onclick=()=>{chatRevision++;clearMokiReply();stopMokiTyping();activeChat=null;window.mokiActiveGroup=false;groupManageBtn.classList.add('hidden');$('chatArea').classList.add('hidden');$('chatPeople').classList.remove('hidden');$('groupPeople').classList.remove('hidden');$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');loadChatPeople();loadMokiGroups()};$('chatTitle').before(backChat);
@@ -1610,6 +1617,21 @@ async function resolveMokiChatMediaUrl(path){
  if(error){console.error('Moki chat media signing failed:',error);return ''}
  return data?.signedUrl||'';
 }
+async function hydrateMokiGroupAttachmentNodes(root){
+ for(const node of root.querySelectorAll('.moki-chat-attachment[data-path]')){
+  if(node.dataset.loaded)continue;node.dataset.loaded='1';
+  const url=await resolveMokiChatMediaUrl(node.dataset.path);
+  if(!node.isConnected)continue;
+  if(!url){node.textContent='Group ဖိုင်ကို ဖတ်မရပါ။ Group အဖွဲ့ဝင်ခွင့်ကို စစ်ဆေးပါ။';continue}
+  const mime=node.dataset.mime||'',name=node.dataset.name||'Attachment',caption=node.dataset.caption||'';
+  let preview='';
+  if(mime.startsWith('image/'))preview='<img src="'+esc(url)+'" alt="'+esc(name)+'" loading="lazy" style="display:block;max-width:100%;max-height:320px;border-radius:8px">';
+  else if(mime.startsWith('video/'))preview='<video src="'+esc(url)+'" controls playsinline preload="metadata" style="display:block;width:100%;max-height:320px;border-radius:8px"></video>';
+  else if(mime.startsWith('audio/'))preview='<audio src="'+esc(url)+'" controls preload="metadata" style="display:block;width:100%;max-width:320px"></audio>';
+  else preview='<a href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(name)+'">⬇ '+esc(name)+' · Download</a>';
+  node.innerHTML=preview+(caption?'<div style="margin-top:6px;white-space:pre-wrap">'+esc(caption)+'</div>':'');
+ }
+}
 $('chatAttachment').addEventListener('change',()=>{const file=$('chatAttachment').files[0];$('chatUploadStatus').textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB':''});
 $('chatAttachment').addEventListener('change',()=>{if($('chatAttachment').files[0])mokiVoiceBlob=null});
 $('recordVoiceBtn').addEventListener('click',async()=>{
@@ -1640,7 +1662,34 @@ $('sendForm').onsubmit=async e=>{
  e.preventDefault();
  const content=$('messageText').value.trim(),selectedFile=$('chatAttachment').files[0],file=selectedFile||(mokiVoiceBlob?new File([mokiVoiceBlob],'voice-message.'+(mokiVoiceBlob.type.includes('ogg')?'ogg':mokiVoiceBlob.type.includes('mp4')?'m4a':'webm'),{type:mokiVoiceBlob.type.split(';')[0]||'audio/webm'}):null),peer=activeChat,uid=user?.id,b=$('sendForm').querySelector('button');
  if((!content&&!file)||!peer||!uid||b.disabled)return;
- if(window.mokiActiveGroup){if(!content||file){alert('Group Chat တွင် လောလောဆယ် စာသား Message ကိုသာ ပို့နိုင်ပါတယ်။');return}b.disabled=true;try{const r=await client.from('moki_group_messages').insert({group_id:peer.slice(6),sender_id:uid,content});if(r.error)throw r.error;$('messageText').value='';await loadMessages()}catch(error){alert('Group Message မပို့နိုင်ပါ: '+error.message)}finally{b.disabled=false}return}
+ if(window.mokiActiveGroup){
+  if(!content&&!file)return;
+  b.disabled=true;let groupUploadedPath=null;
+  try{
+   let groupContent=content;
+   if(file){
+    const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','application/pdf','text/plain','audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/x-wav','audio/aac'];
+    if(!allowed.includes(file.type))throw Error('ဒီဖိုင်အမျိုးအစားကို ခွင့်မပြုပါ။ Image, Video, Audio, PDF သို့မဟုတ် TXT ကိုသာ ပို့နိုင်ပါတယ်။');
+    if(!file.size||file.size>50*1024*1024)throw Error('ဖိုင်အရွယ်အစားသည် 50MB အောက် ဖြစ်ရပါမည်။');
+    if(file.type.startsWith('audio/')&&file.size>20*1024*1024)throw Error('Voice message 20MB ထက် မကျော်ရပါ။');
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'attachment';
+    groupUploadedPath=uid+'/group-'+peer.slice(6)+'/'+crypto.randomUUID()+'-'+safeName;
+    say('chatUploadStatus','Group ဖိုင် Upload လုပ်နေသည်…');
+    if(file.size>6*1024*1024)await uploadMokiVideo(file,groupUploadedPath,'moki-chat-media','chatUploadStatus');
+    else{const up=await client.storage.from('moki-chat-media').upload(groupUploadedPath,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(up.error)throw up.error}
+    groupContent='MOKI_ATTACHMENT_V1:'+JSON.stringify({path:groupUploadedPath,name:file.name,mime:file.type,size:file.size,caption:content});
+   }
+   if(groupContent.length>5000)throw Error('စာသားအရှည်ကန့်သတ်ချက် ကျော်နေပါသည်။');
+   const r=await client.from('moki_group_messages').insert({group_id:peer.slice(6),sender_id:uid,content:groupContent});
+   if(r.error)throw r.error;
+   $('messageText').value='';$('chatAttachment').value='';mokiVoiceBlob=null;$('recordVoiceBtn').textContent='🎙 Record voice';$('chatUploadStatus').textContent='';
+   await loadMessages();$('chatMessages').scrollTop=$('chatMessages').scrollHeight;
+  }catch(error){
+   if(groupUploadedPath){const cleanup=await client.storage.from('moki-chat-media').remove([groupUploadedPath]);if(cleanup.error)console.error('Group attachment cleanup failed:',cleanup.error)}
+   alert('Group Message မပို့နိုင်ပါ: '+error.message);$('chatUploadStatus').textContent=error.message;
+  }finally{b.disabled=false}
+  return;
+ }
  b.disabled=true;
  let uploadedPath=null;
  try{
