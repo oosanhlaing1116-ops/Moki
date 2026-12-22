@@ -4057,6 +4057,29 @@ adminButton.onclick=async()=>{
  const payoutLine=document.createElement('p');payoutLine.textContent='Payout requests: '+(payouts.requested_count||0)+' requested · '+(payouts.approved_count||0)+' approved · '+(payouts.processing_count||0)+' processing · '+(payouts.completed_count||0)+' completed · '+(payouts.failed_count||0)+' failed/rejected';revenueBox.append(payoutLine);
  const integrityLine=document.createElement('p');integrityLine.textContent='Ledger checks: '+(ledger.unbalanced_posted_transactions||0)+' unbalanced posted transactions · '+(ledger.negative_account_balances||0)+' negative account balances · '+(ledger.posted_transaction_count||0)+' posted transactions';integrityLine.style.cssText='font-size:12px;color:#666';revenueBox.append(integrityLine);
  grid.append(revenueBox);
+ const trendBox=document.createElement('section');trendBox.className='card';trendBox.style.gridColumn='1 / -1';
+ const trendTitle=document.createElement('h3');trendTitle.textContent='Daily Revenue & Settlement · Last 30 Days';trendBox.append(trendTitle);
+ const trendHint=document.createElement('p');trendHint.textContent='Malaysia time (MYT). Values are grouped by posting date for purchases, gift record date for gifts and completion date for payouts.';trendHint.style.cssText='font-size:12px;color:#777';trendBox.append(trendHint);
+ const trendHost=document.createElement('div');trendHost.textContent='Loading daily ledger summary…';trendHost.style.overflowX='auto';trendBox.append(trendHost);grid.append(trendBox);
+ client.rpc('moki_admin_get_revenue_trend',{p_days:30}).then(({data:trend,error:trendError})=>{
+  if(user?.id!==uid||!trendHost.isConnected)return;
+  trendHost.replaceChildren();
+  if(trendError){trendHost.textContent='Daily trend unavailable: '+trendError.message;return}
+  if(!Array.isArray(trend)||!trend.length){trendHost.textContent='No daily records available.';return}
+  const table=document.createElement('table');table.style.cssText='width:100%;min-width:720px;border-collapse:collapse;font-size:12px';
+  const headers=['Date','Coin sales gross','LIVE gifts gross','Moki gift fees','Creator earnings','Completed payouts'];
+  const thead=document.createElement('thead'),headRow=document.createElement('tr');
+  headers.forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='text-align:left;padding:9px 7px;border-bottom:1px solid #ddd;white-space:nowrap';headRow.append(th)});
+  thead.append(headRow);table.append(thead);
+  const tbody=document.createElement('tbody');
+  trend.slice().reverse().forEach(item=>{
+   const row=document.createElement('tr');
+   const values=[new Date(item.date+'T00:00:00+08:00').toLocaleDateString('en-MY'),money(item.coin_purchase_gross_minor),money(item.paid_live_gift_gross_minor),money(item.paid_live_gift_platform_fee_minor),money(item.creator_earnings_minor),money(item.completed_payout_minor)];
+   values.forEach(value=>{const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:8px 7px;border-bottom:1px solid #eee;white-space:nowrap';row.append(td)});
+   tbody.append(row);
+  });
+  table.append(tbody);trendHost.append(table);
+ }).catch(e=>{if(user?.id===uid)trendHost.textContent='Daily trend unavailable: '+e.message});
  const policyBox=document.createElement('section');policyBox.className='card';policyBox.style.gridColumn='1 / -1';
  const policyTitle=document.createElement('h3');policyTitle.textContent='Commission Policy Settings';policyBox.append(policyTitle);
  const policyHelp=document.createElement('p');policyHelp.textContent='Enter fee rates as basis points (100 = 1%). Blank means not configured. Saving rates keeps charging disabled. Video Gift and Creator Payout fees must stay at 0 until those settlement flows are implemented; enabling is blocked until platform approvals are complete.';policyBox.append(policyHelp);
