@@ -3611,6 +3611,60 @@ accountButton.onclick=async()=>{
   grid.append(box);
  }
 };
-adminButton.onclick=async()=>{if(!user)return;const uid=user.id;const access=await client.from('moki_admins').select('user_id').eq('user_id',uid).maybeSingle();if(user?.id!==uid)return;if(access.error||!access.data){alert('Admin access only');return}const grid=$('myVideos');grid.textContent='Loading reports…';const r=await client.from('moki_reports').select('post_id,reason,created_at').order('created_at',{ascending:false}).limit(100);if(user?.id!==uid)return;grid.replaceChildren();if(r.error){grid.textContent=r.error.message;return}if(!r.data.length){grid.textContent='No reports';return}for(const item of r.data){const box=document.createElement('div');box.style.gridColumn='1 / -1';box.textContent=item.reason+' · '+new Date(item.created_at).toLocaleString();const link=document.createElement('a');const url=new URL(location.href);url.searchParams.set('video',item.post_id);link.href=url.href;link.textContent=' View reported post';box.append(link);const status=await client.from('moki_hidden_posts').select('post_id').eq('post_id',item.post_id).maybeSingle();if(user?.id!==uid)return;const moderate=document.createElement('button');moderate.textContent=status.data?'Restore Video':'Hide Video';moderate.disabled=!!status.error;moderate.onclick=async()=>{if(user?.id!==uid||!confirm(moderate.textContent+'?'))return;moderate.disabled=true;const result=status.data?await client.from('moki_hidden_posts').delete().eq('post_id',item.post_id):await client.from('moki_hidden_posts').insert({post_id:item.post_id});if(result.error){alert(result.error.message);moderate.disabled=false}else adminButton.click()};box.append(moderate);grid.append(box)}};
+adminButton.onclick=async()=>{
+ if(!user)return;
+ const uid=user.id;
+ const grid=$('myVideos');
+ grid.textContent='Payment Operations ကို စစ်ဆေးနေသည်…';
+ const {data,error}=await client.rpc('moki_admin_get_payment_operations');
+ if(user?.id!==uid)return;
+ grid.replaceChildren();
+ if(error){grid.textContent='Payment Operations ဖတ်မရပါ: '+error.message;return}
+ const money=n=>'RM '+(Number(n||0)/100).toFixed(2);
+ const card=(title,lines)=>{
+  const box=document.createElement('section');box.className='card';box.style.gridColumn='1 / -1';
+  const h=document.createElement('h3');h.textContent=title;box.append(h);
+  for(const line of lines){const p=document.createElement('p');p.textContent=line;box.append(p)}
+  grid.append(box);return box;
+ };
+ const readiness=data?.readiness||{};
+ card('Moki Payment Readiness',[
+  'Owner nationality: '+(readiness.owner_nationality_country||'Unknown'),
+  'Business entity: '+(readiness.platform_entity_type||'unknown'),
+  'Malaysia PR: '+(readiness.malaysia_pr_status||'unknown'),
+  'Entity registration: '+(readiness.entity_registration_status||'unknown'),
+  'CHIP merchant: '+(readiness.chip_collect_merchant_status||'not_started'),
+  'Virtual coin model approval: '+(readiness.virtual_coin_business_model_status||'not_approved'),
+  'Live webhook verified: '+(readiness.live_webhook_verified?'Yes':'No'),
+  'LIVE payments: '+(readiness.live_payments_enabled?'ENABLED':'DISABLED — approval gates incomplete')
+ ]);
+ const ev=data?.events||{};
+ card('Provider Webhook Events',[
+  'Received: '+(ev.received||0),
+  'Failed: '+(ev.failed||0),
+  'Needs review: '+(ev.needs_review||0)
+ ]);
+ for(const item of ev.recent||[])card('Webhook · '+item.provider+' · '+item.event_type,[
+  'Event ID: '+item.provider_event_id,
+  'Status: '+item.processing_status,
+  'Received: '+new Date(item.received_at).toLocaleString()
+ ]);
+ const ex=data?.exceptions||{};
+ card('Refunds / Chargebacks / Disputes',[
+  'Open cases: '+(ex.open_count||0),
+  'Open amount: '+money(ex.open_amount_minor)
+ ]);
+ for(const item of ex.recent||[])card('Exception · '+item.exception_type,[
+  'Provider: '+item.provider+' · Reference: '+item.provider_object_id,
+  'Amount: '+money(item.amount_minor)+' · Status: '+item.status,
+  'Reason: '+(item.reason||'Not supplied')
+ ]);
+ for(const item of data?.reconciliation||[])card('Reconciliation · '+item.provider,[
+  'Period: '+new Date(item.period_start).toLocaleString()+' – '+new Date(item.period_end).toLocaleString(),
+  'Provider total: '+money(item.provider_total_minor)+' · Ledger total: '+money(item.ledger_total_minor),
+  'Matched: '+item.matched_count+' · Mismatch: '+item.mismatch_count+' · Status: '+item.status
+ ]);
+ const refresh=document.createElement('button');refresh.className='secondary';refresh.textContent='Refresh Payment Operations';refresh.onclick=()=>adminButton.click();grid.prepend(refresh);
+};
 </script>
 </body></html>
