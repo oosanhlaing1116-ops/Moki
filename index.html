@@ -1228,7 +1228,7 @@ async function loadMokiCreatorDocumentList(){
   if(statusHost)statusHost.textContent='Identity: '+String(status.identity_status||'not_started')+(status.creator_type==='business'?' · Business: '+String(status.business_status||'not_started'):'')+' · Provider KYC: '+String(status.provider_verification_status||'not_started')+' · Withdrawals: '+(status.payouts_enabled?'enabled':'disabled');
   const data=documents.data;
   host.replaceChildren();const rows=Array.isArray(data)?data:[];
-  if(!rows.length){host.textContent='No documents uploaded.';await loadMokiCreatorPayoutOnboardingProgress();return}
+  if(!rows.length){host.textContent='No documents uploaded.';await Promise.all([loadMokiCreatorPayoutOnboardingProgress(),loadMokiCreatorInformationRequests()]);return}
   rows.forEach(row=>{const line=document.createElement('p');line.style.cssText='padding:7px 0;border-bottom:1px solid #eee';line.textContent=String(row.document_type).replaceAll('_',' ')+' · '+row.review_status+' · '+new Date(row.uploaded_at).toLocaleString('en-MY');host.append(line)});
   await Promise.all([loadMokiCreatorPayoutOnboardingProgress(),loadMokiCreatorInformationRequests()]);
  }catch(e){if(user?.id===uid)host.textContent='Document list unavailable: '+e.message}
@@ -3130,7 +3130,9 @@ async function loadNotifications(){
    const openTarget=async()=>{
     if(!row.read_at)await markMokiNotificationRead(row.id);
     if(user?.id!==uid)return;
-    if(row.post_id){const url=new URL(location.href);url.searchParams.set('video',row.post_id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed');}
+    if(row.kind==='creator_verification_request'){switchTab('mokiStudioPage');void loadMokiCreatorInformationRequests();}
+    else if(row.kind==='creator_verification_response'){switchTab('mokiSecurityPage');void loadMokiCreatorInformationRequestsAdmin();}
+    else if(row.post_id){const url=new URL(location.href);url.searchParams.set('video',row.post_id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed');}
     else if(row.actor_id){await openPublicProfile(row.actor_id);}
    };
    item.addEventListener('click',openTarget);
