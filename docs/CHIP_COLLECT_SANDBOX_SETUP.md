@@ -46,3 +46,16 @@ CHIP's published test card is `4444 3333 2222 1111`, CVC `123`, any future expir
 - This does not enable live payments or real-money payouts.
 - Do not remove the `CHIP_COLLECT_ENV=test` guard or use production credentials.
 - CHIP merchant onboarding and written approval for virtual coins, LIVE gifts, and creator rewards are still required before a live integration can be considered.
+
+
+## LIVE gift test-flow security
+
+The sandbox-only `moki_test_send_gift` RPC additionally enforces:
+
+- The sender must be the authenticated, active, non-anonymous account.
+- The recipient must be an active account.
+- Gifts are rejected when either account has blocked the other.
+- The request UUID remains idempotent, and coin debit plus test-Diamond credit happen in the same database transaction.
+- The gift-to-Diamond rate remains a test value only (1 coin => 0.50 test Diamonds); it is not a live cash conversion rate.
+
+These checks do not mean LIVE streaming or creator payouts have passed end-to-end testing. The database currently has no gift events, Diamond entries, payout requests, or provider webhook events, so a real signed-in two-account test is still required.
