@@ -2695,13 +2695,14 @@ function mokiLiveCount(){
   const label=document.createElement('span');label.textContent='Viewer · '+viewer.slice(0,8);
   const kick=document.createElement('button');kick.type='button';kick.textContent='Remove & block';kick.style.cssText='background:#8b2525;color:#fff;border-radius:16px;padding:7px 10px';
   kick.onclick=async()=>{
-   if(!mokiLiveStreamId||!confirm('ဒီ Viewer ကို လက်ရှိ LIVE မှ ဖယ်ရှားပြီး ပြန်ဝင်မရအောင် ပိတ်မလား?'))return;
+   const streamId=mokiLiveStreamId;
+   if(!streamId||!confirm('ဒီ Viewer ကို လက်ရှိ LIVE မှ ဖယ်ရှားပြီး ပြန်ဝင်မရအောင် ပိတ်မလား?'))return;
    kick.disabled=true;
-   const result=await client.rpc('moki_live_host_ban_viewer',{p_stream_id:mokiLiveStreamId,p_viewer_id:viewer,p_reason:'Removed by LIVE host'});
-   if(user?.id!==mokiLiveStreamId&& !mokiLiveStreamId)return;
+   const result=await client.rpc('moki_live_host_ban_viewer',{p_stream_id:streamId,p_viewer_id:viewer,p_reason:'Removed by LIVE host'});
+   if(mokiLiveStreamId!==streamId)return;
    if(result.error){alert('Viewer ကို ပိတ်မရပါ: '+result.error.message);kick.disabled=false;return}
    const pc=mokiLiveHostPeers.get(viewer);
-   void mokiLiveSend(mokiLiveStreamId,viewer,'leave',{reason:'host_removed'}).catch(()=>{});
+   void mokiLiveSend(streamId,viewer,'leave',{reason:'host_removed'}).catch(()=>{});
    if(pc)mokiLiveDropPeer(viewer,pc);
    mokiLiveChatLine('LIVE moderation','Viewer ကို Host က ဖယ်ရှားထားပါတယ်။');
   };
