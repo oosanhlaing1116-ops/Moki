@@ -1109,8 +1109,7 @@ async function processCallSignal(row){
    else callIceQueue.push(row.payload);
   }else if(row.signal_type==='hangup'||row.signal_type==='reject'){
    callStatus(row.signal_type==='reject'?'တစ်ဖက်က ဖုန်းမကိုင်ပါ။':'ဖုန်းချသွားပါပြီ။');
-   if(activeCall&&user)void client.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',activeCall);
-   stopCallMedia();$('endCallBtn').classList.add('hidden');setTimeout(()=>callPanel(false),1200);activeCall=null;
+   await endMokiCall(true);
   }
  }catch(e){console.warn('Call signal error',e);callStatus('Call ချိတ်ဆက်မှု အမှား: '+e.message)}
 }
@@ -1150,6 +1149,7 @@ function subscribeMokiCalls(uid){
 async function startMokiCall(type){
  const peer=activeChat,uid=user?.id;
  if(!peer||!uid||activeCall)return;
+ if(window.mokiActiveGroup||String(peer).startsWith('group:')){alert('Group Voice/Video Call ကို လောလောဆယ် မပံ့ပိုးသေးပါ။');return}
  const blocked=await client.rpc('moki_is_blocked_between',{target_user_id:peer});
  if(user?.id!==uid)return;
  if(blocked.error){alert('Block အခြေအနေ စစ်မရပါ: '+blocked.error.message);return}
