@@ -41,6 +41,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
+let notificationChannel=null;
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=350*1024*1024;
@@ -104,6 +105,7 @@ async function ensureProfile(u){
 async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
+  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
   $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
@@ -113,6 +115,7 @@ async function start(u){
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
   return;
  }
+ if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
@@ -136,6 +139,7 @@ async function start(u){
   await loadFeed();
   await loadFriends();
   await loadNotifications();
+  subscribeMokiNotifications(u.id);
   authReady=true;
  }catch(e){
   console.error('Moki startup error:',e);
@@ -299,6 +303,16 @@ async function loadFriends(){const r=await client.from('friendships').select('id
  const a=await client.from('friendships').select('requester_id,addressee_id,status').eq('status','accepted').or('requester_id.eq.'+user.id+',addressee_id.eq.'+user.id);if(a.error){$('friendList').textContent=a.error.message;return}const ids=a.data.map(x=>x.requester_id===user.id?x.addressee_id:x.requester_id);if(!ids.length){$('friendList').innerHTML='<small>သူငယ်ချင်း မရှိသေးပါ။</small>';return}const ps=await client.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);$('friendList').innerHTML=(await Promise.all((ps.data||[]).map(async p=>'<div class="person">'+await avatarHtml(p.avatar_url,p.display_name||p.username)+'<div class="grow"><b>'+esc(p.display_name||p.username)+'</b><div class="muted">@'+esc(p.username)+'</div></div><button onclick="openChat(\''+p.id+'\',\''+esc(p.display_name||p.username)+'\')">Message</button></div>')).join(''))}
 window.respondFriend=async(id,status)=>{const r=await client.from('friendships').update({status}).eq('id',id);if(r.error)alert(r.error.message);else{if(status==='accepted'){const f=await client.from('friendships').select('requester_id').eq('id',id).single();if(f.data)await notify(f.data.requester_id,'friend_accepted',null,'Friend request ကို လက်ခံလိုက်သည်။')}loadFriends()}};
 async function loadNotifications(){const r=await client.from('notifications').select('id,message,kind,created_at,read_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(40);if(r.error){$('notifications').textContent=r.error.message;return}const n=r.data||[],unread=n.filter(x=>!x.read_at).length;$('alertBadge').textContent=unread?'('+unread+')':'';$('notifications').innerHTML=n.map(x=>'<div class="notice">'+(!x.read_at?'🔔 ':'')+esc(x.message)+'<div><small>'+time(x.created_at)+'</small></div></div>').join('')||'<small>Notification မရှိသေးပါ။</small>';if(unread&&!$('alerts').classList.contains('hidden'))await client.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null)}
+function subscribeMokiNotifications(uid){
+ if(!uid||user?.id!==uid)return;
+ if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
+ notificationChannel=client.channel('moki-notifications-'+uid)
+  .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},payload=>{
+   if(user?.id!==uid)return;
+   void loadNotifications();
+  })
+  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
+}
 async function loadChatPeople(){
  if(!user)return;const uid=user.id;
  const a=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid);
