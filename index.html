@@ -108,13 +108,15 @@ function mokiOwnedMediaPath(value,bucketName='moki-media'){
  if(!value)return null;
  let path=String(value);
  try{
-  if(/^https?:\\/\\//i.test(path)){
+  if(path.startsWith('https://')||path.startsWith('http://')){
    const u=new URL(path);
    if(!u.hostname.endsWith('.supabase.co'))return null;
-   const m=u.pathname.match(/\\/storage\\/v1\\/object\\/(?:public|sign|authenticated)\\/([^/]+)\\/(.+)$/);
-   if(!m||decodeURIComponent(m[1])!==bucketName)return null;
-   path=m[2].split('/').map(part=>decodeURIComponent(part)).join('/');
-  }else path=path.replace(/^\\/+/, '');
+   const parts=u.pathname.split('/');
+   if(parts[1]!=='storage'||parts[2]!=='v1'||parts[3]!=='object'||!['public','sign','authenticated'].includes(parts[4])||decodeURIComponent(parts[5]||'')!==bucketName)return null;
+   path=parts.slice(6).map(part=>decodeURIComponent(part)).join('/');
+  }else{
+   while(path.startsWith('/'))path=path.slice(1);
+  }
  }catch{return null}
  return user?.id&&path.startsWith(user.id+'/')?path:null;
 }
