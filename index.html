@@ -3790,6 +3790,21 @@ adminButton.onclick=async()=>{
   'Live webhook verified: '+(readiness.live_webhook_verified?'Yes':'No'),
   'LIVE payments: '+(readiness.live_payments_enabled?'ENABLED':'DISABLED — approval gates incomplete')
  ]);
+ const chip=data?.chip_send_webhooks||{};
+ card('CHIP Send Webhook Reconciliation',[
+  'Processed: '+(chip.processed||0),
+  'Unmatched: '+(chip.unmatched||0),
+  'Errors: '+(chip.errors||0),
+  'Endpoint: https://mhwhsncmzywoseanngsi.supabase.co/functions/v1/moki-chip-send-webhook',
+  'CHIP webhook public_key ကို CHIP_SEND_WEBHOOK_PUBLIC_KEY အဖြစ် Supabase Edge Function Secret ထဲထည့်ပါ။',
+  'CHIP webhook event_hooks: bank_account_status, send_instruction_status, budget_allocation_status'
+ ]);
+ for(const item of chip.recent||[])card('CHIP Send · '+item.event_type+' · #'+item.object_id,[
+  'State: '+item.object_state+' · Status: '+item.processing_status,
+  'Received: '+new Date(item.received_at).toLocaleString(),
+  'Processed: '+(item.processed_at?new Date(item.processed_at).toLocaleString():'Not yet'),
+  'Issue: '+(item.error_code||'None')
+ ]);
  const ev=data?.events||{};
  card('Provider Webhook Events',[
   'Received: '+(ev.received||0),
