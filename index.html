@@ -403,6 +403,7 @@ async function processCallSignal(row){
    else callIceQueue.push(row.payload);
   }else if(row.signal_type==='hangup'||row.signal_type==='reject'){
    callStatus(row.signal_type==='reject'?'တစ်ဖက်က ဖုန်းမကိုင်ပါ။':'ဖုန်းချသွားပါပြီ။');
+   if(activeCall&&user)void client.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',activeCall);
    stopCallMedia();$('endCallBtn').classList.add('hidden');setTimeout(()=>callPanel(false),1200);activeCall=null;
   }
  }catch(e){console.warn('Call signal error',e);callStatus('Call ချိတ်ဆက်မှု အမှား: '+e.message)}
@@ -446,6 +447,9 @@ async function acceptMokiCall(){
   const offerRow=await client.from('call_signals').select('payload').eq('call_id',activeCall).eq('signal_type','offer').order('created_at',{ascending:true}).limit(1).maybeSingle();
   if(offerRow.error)throw offerRow.error;if(!offerRow.data?.payload)throw Error('Offer မရောက်သေးပါ။ ပြန်ခေါ်ခိုင်းပါ။');
   const pc=await createCallPeer();await pc.setRemoteDescription(new RTCSessionDescription(offerRow.data.payload));
+  const earlyIce=await client.from('call_signals').select('payload').eq('call_id',activeCall).eq('signal_type','ice').neq('sender_id',user.id).order('created_at',{ascending:true});
+  if(earlyIce.error)throw earlyIce.error;
+  for(const item of earlyIce.data||[]){if(item.payload)try{await pc.addIceCandidate(new RTCIceCandidate(item.payload))}catch(e){console.warn('Early ICE candidate skipped',e)}}
   while(callIceQueue.length)await pc.addIceCandidate(new RTCIceCandidate(callIceQueue.shift()));
   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal('answer',pc.localDescription.toJSON());
   const upd=await client.from('call_sessions').update({status:'accepted',answered_at:new Date().toISOString()}).eq('id',activeCall);
@@ -463,7 +467,7 @@ async function endMokiCall(silent=false){
 $('audioCallBtn').onclick=()=>startMokiCall('audio');
 $('videoCallBtn').onclick=()=>startMokiCall('video');
 $('acceptCallBtn').onclick=()=>acceptMokiCall();
-$('rejectCallBtn').onclick=async()=>{if(activeCall&&callPeer){try{await sendCallSignal('reject')}catch(e){console.warn(e)}await client.from('call_sessions').update({status:'rejected',ended_at:new Date().toISOString()}).eq('id',activeCall)}await endMokiCall(true)};
+$('rejectCallBtn').onclick=async()=>{if(activeCall&&callPeer){try{await sendCallSignal('reject')}catch(e){console.warn(e)}}await endMokiCall(true)};
 $('endCallBtn').onclick=()=>endMokiCall();
 
 async function loadChatPeople(){
