@@ -971,6 +971,36 @@ function subscribeMokiNotifications(uid){
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
 }
 function stopMokiChat(){if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}}
+async function handleMokiBlockRealtime(payload,uid){
+ if(user?.id!==uid)return;
+ const row=payload?.new||payload?.old||{};
+ if(!row.user_id||!row.blocked_id)return;
+ const peer=row.user_id===uid?row.blocked_id:(row.blocked_id===uid?row.user_id:null);
+ if(!peer)return;
+ if(payload.eventType==='INSERT'){
+  if(activeCall&&callPeer===peer){
+   await endMokiCall(true);
+   callStatus('Block ဖြစ်သွားသောကြောင့် Call ကို ပိတ်လိုက်ပါပြီ။');
+  }
+  if(activeChat===peer){
+   chatRevision++;activeChat=null;stopMokiTyping();clearMokiReply();
+   $('chatArea').classList.add('hidden');$('chatPeople').classList.remove('hidden');
+   $('chatTitle').textContent='';$('chatMessages').textContent='';
+   $('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');
+   alert('ဒီအသုံးပြုသူကို Block လုပ်ထားသောကြောင့် Chat ကို ပိတ်လိုက်ပါပြီ။');
+  }else if(activeChat?.startsWith('group:')){
+   const gid=activeChat.slice(6);
+   const members=await client.from('moki_group_members').select('user_id').eq('group_id',gid).limit(1);
+   if(user?.id!==uid||activeChat!=='group:'+gid)return;
+   if(members.error||!members.data?.length){
+    chatRevision++;activeChat=null;stopMokiTyping();clearMokiReply();
+    $('chatArea').classList.add('hidden');$('groupPeople').classList.remove('hidden');
+    $('chatTitle').textContent='';$('chatMessages').textContent='';
+    alert('Group ထဲတွင် Block ဆက်နွယ်မှုရှိသောကြောင့် Chat ကို ပိတ်လိုက်ပါပြီ။');
+   }
+  }
+ }
+}
 async function updateChatBadge(uid){
  if(!uid||user?.id!==uid)return;
  const r=await client.from('messages').select('id',{count:'exact',head:true}).eq('receiver_id',uid).is('read_at',null);
@@ -1021,6 +1051,9 @@ function subscribeMokiChat(uid){
   })
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_message_reactions'},payload=>{
    if(user?.id===uid&&activeChat&&!$('chat').classList.contains('hidden'))void loadMessages();
+  })
+  .on('postgres_changes',{event:'*',schema:'public',table:'moki_blocks'},payload=>{
+   if(user?.id===uid)void handleMokiBlockRealtime(payload,uid);
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki chat realtime:',status)});
 }
@@ -1085,8 +1118,10 @@ function subscribeMokiCalls(uid){
  if(!uid||user?.id!==uid)return;
  if(callChannel){void client.removeChannel(callChannel);callChannel=null}
  callChannel=client.channel('moki-calls-'+uid)
- .on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+uid},payload=>{
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+uid},async payload=>{
   const row=payload.new;if(user?.id!==uid||row.status!=='ringing'||activeCall)return;
+  const blocked=await client.rpc('moki_is_blocked_between',{target_user_id:row.caller_id});
+  if(user?.id!==uid||blocked.error||blocked.data)return;
   incomingCall=row;activeCall=row.id;callPeer=row.caller_id;callType=row.call_type;
   $('callTitle').textContent=callType==='video'?'Incoming video call':'Incoming voice call';
   callStatus('အဝင်ဖုန်းခေါ်ဆိုမှု ရှိနေသည်။');
@@ -1101,6 +1136,10 @@ function subscribeMokiCalls(uid){
 async function startMokiCall(type){
  const peer=activeChat,uid=user?.id;
  if(!peer||!uid||activeCall)return;
+ const blocked=await client.rpc('moki_is_blocked_between',{target_user_id:peer});
+ if(user?.id!==uid)return;
+ if(blocked.error){alert('Block အခြေအနေ စစ်မရပါ: '+blocked.error.message);return}
+ if(blocked.data){alert('Block ဖြစ်နေသောကြောင့် Call ခေါ်၍မရပါ။');return}
  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){alert('ဒီ Browser မှာ Voice/Video Call မရနိုင်ပါ။');return}
  try{
   callType=type;callPeer=peer;
@@ -1311,7 +1350,15 @@ async function sendMokiTyping(typing){
 function clearMokiReply(){activeReply=null;$('replyPreview').classList.add('hidden');$('replyPreviewText').textContent=''}
 function setMokiReply(message){activeReply={id:message.id,content:message.content};$('replyPreviewText').textContent='Replying to: '+message.content.slice(0,180);$('replyPreview').classList.remove('hidden');$('messageText').focus()}
 $('cancelReply').addEventListener('click',clearMokiReply);
-window.openChat=async(id,name)=>{chatRevision++;clearMokiReply();activeChat=id;window.mokiActiveGroup=false;groupManageBtn.classList.add('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent=name;$('chatMessages').textContent='Loading…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('pinnedMessage').classList.remove('hidden');$('replyPreview').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');void openMokiTyping(id,user?.id);await loadMessages()};
+window.openChat=async(id,name)=>{
+ const uid=user?.id;if(!uid)return;
+ if(!String(id).startsWith('group:')){
+  const blocked=await client.rpc('moki_is_blocked_between',{target_user_id:id});
+  if(user?.id!==uid)return;
+  if(blocked.error){alert('Block အခြေအနေ စစ်မရပါ: '+blocked.error.message);return}
+  if(blocked.data){alert('ဒီအသုံးပြုသူကို Block လုပ်ထားသောကြောင့် Chat ဖွင့်မရပါ။');return}
+ }
+ chatRevision++;clearMokiReply();activeChat=id;window.mokiActiveGroup=false;groupManageBtn.classList.add('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent=name;$('chatMessages').textContent='Loading…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('pinnedMessage').classList.remove('hidden');$('replyPreview').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');void openMokiTyping(id,user?.id);await loadMessages()};
 
 const groupManageBtn=document.createElement('button');groupManageBtn.type='button';groupManageBtn.textContent='Group settings';groupManageBtn.className='secondary';groupManageBtn.classList.add('hidden');$('chatTitle').after(groupManageBtn);
 async function manageMokiGroup(){
