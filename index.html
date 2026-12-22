@@ -708,7 +708,7 @@ function subscribeMokiAccountStatus(uid){
  channel.subscribe(status=>{updateMokiRealtimeStatus(uid,'Account',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki account status realtime:',status)});
 }
 async function start(u){
- if(!u||user?.id!==u.id){clearMokiStudio();clearMokiOfflinePage();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';}
+ if(!u||user?.id!==u.id){clearMokiPaymentHistory();clearMokiStudio();clearMokiOfflinePage();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';}
  $('sessionLoading').classList.add('hidden');
  if(!u){
   stopMokiAccountStatus();
@@ -937,6 +937,7 @@ $('mokiTestVerify').onclick=async()=>{
  }catch{if(user?.id===uid)status.textContent='Verification unavailable. Retry later.'}finally{b.disabled=false}
 };
 let mokiPaymentHistoryRequest=0;
+function clearMokiPaymentHistory(){mokiPaymentHistoryRequest++;$('mokiPaymentHistory').textContent='Select Refresh history.';$('mokiTestPaymentStatus').textContent='';$('mokiRevenueCoins').textContent='—';}
 async function loadMokiPaymentHistory(){
  const uid=user?.id,request=++mokiPaymentHistoryRequest,host=$('mokiPaymentHistory');
  host.textContent='Loading…';if(!uid){host.textContent='Sign in required';return}
@@ -954,7 +955,7 @@ $('mokiRevenueBack').addEventListener('click',()=>{mokiPaymentHistoryRequest++;$
 function renderMokiRevenue(){const n=(id,max)=>Math.min(max,Math.max(0,Number($(id).value)||0));$('mokiRevenueEstimate').textContent='RM '+(n('mokiRevenueSales',1000000)*n('mokiRevenuePrice',100000)*n('mokiRevenueShare',100)/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2})}
 for(const id of ['mokiRevenueSales','mokiRevenuePrice','mokiRevenueShare'])$(id).addEventListener('input',renderMokiRevenue);
 $('mokiRevenueBack').onclick=()=>switchTab('profile');
-$('profileWallet').onclick=()=>{switchTab('mokiRevenuePage');void loadMokiPaymentHistory()};
+$('profileWallet').onclick=()=>switchTab('mokiRevenuePage');
 $('profileShare').onclick=async()=>{const url=location.origin+location.pathname+'#profile';try{if(navigator.share)await navigator.share({title:'Moki Profile',url});else{await navigator.clipboard.writeText(url);alert('Profile link copied')}}catch(e){if(e.name!=='AbortError')alert('Share မအောင်မြင်ပါ: '+e.message)}};
 document.querySelectorAll('[data-profile-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-profile-view]').forEach(x=>x.classList.toggle('active',x===b));const view=b.dataset.profileView;$('profileContentLabel').textContent=({posts:'Posts',history:'Watch history',favorites:'Favorites',likes:'Liked videos'})[view];if(view==='posts')loadMyVideos();else if(view==='history')$('watchHistory').click();else if(view==='favorites')$('favoriteVideos').click();else loadMokiLikedVideos()});
 async function loadMokiLikedVideos(){if(!user)return;const uid=user.id,grid=$('myVideos');grid.textContent='Loading…';const likes=await client.from('post_likes').select('post_id').eq('user_id',uid).limit(100);if(user?.id!==uid)return;if(likes.error){grid.textContent='Liked videos ဖတ်မရပါ: '+likes.error.message;return}const ids=[...new Set((likes.data||[]).map(x=>x.post_id))];if(!ids.length){grid.textContent='Liked videos မရှိသေးပါ။';return}const r=await client.from('posts').select('id,media_url,media_type').in('id',ids);if(user?.id!==uid)return;if(r.error){grid.textContent=r.error.message;return}grid.replaceChildren();for(const p of r.data||[]){const b=document.createElement('button'),v=document.createElement(p.media_type?.startsWith('video')?'video':'img');v.src=await resolveMokiMediaUrl(p.media_url);if(v.tagName==='VIDEO'){v.preload='metadata';v.muted=true;v.playsInline=true}b.append(v);const label=document.createElement('small');label.textContent='♥';b.append(label);b.onclick=()=>{const url=new URL(location.href);url.searchParams.set('video',p.id);history.replaceState(null,'',url.href);switchTab('feed')};grid.append(b)}}
@@ -1193,9 +1194,9 @@ function switchTab(name,updateUrl=true,load=true){
  $(name).classList.remove('hidden');
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
- clearMokiOfflinePage();clearMokiStudio();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
+ clearMokiPaymentHistory();clearMokiOfflinePage();clearMokiStudio();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
- if(name==='mokiRevenuePage'){$('mokiRevenueCoins').textContent=$('coins').textContent||'0';renderMokiRevenue()}if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage')void loadMokiStudio();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
+ if(name==='mokiRevenuePage'){$('mokiRevenueCoins').textContent=$('coins').textContent||'0';renderMokiRevenue();void loadMokiPaymentHistory();const paymentReturn=new URL(location.href).searchParams.get('moki_checkout');if(paymentReturn==='success')$('mokiTestVerify').click();else if(paymentReturn==='cancel')$('mokiTestPaymentStatus').textContent='Test checkout canceled.'}if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage')void loadMokiStudio();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveViewerStreamId)void mokiLiveLeave();if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
