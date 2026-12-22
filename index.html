@@ -637,6 +637,7 @@ window.retryMokiPostMedia=async(id,existingMedia=null)=>{
 $('publish').onclick=async()=>{
  const content=$('postText').value.trim(),file=$('recordVideo').files[0]||$('postFile').files[0];
  if(!file)return say('postMsg','ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံတစ်ခု ရွေးပါ။','error');
+ if(!navigator.onLine)return say('postMsg','အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Post မတင်ရသေးပါ။ ပြန်ချိတ်ဆက်ပြီး ထပ်စမ်းပါ။','error');
  $('publish').disabled=true;say('postMsg','Posting…');
  let uploadedPath=null;
  try{
@@ -1823,6 +1824,7 @@ $('sendForm').onsubmit=async e=>{
  }finally{b.disabled=false}
 };
 $('saveProfile').onclick=async()=>{
+ if(!navigator.onLine){say('profileMsg','အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Profile မသိမ်းရသေးပါ။ ပြန်ချိတ်ဆက်ပြီး ထပ်စမ်းပါ။','error');return;}
  say('profileMsg','Saving…');
  let uploadedAvatarPath=null;
  try{
