@@ -134,7 +134,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 #mokiLivePanel button{background:#fff;color:#111;border-radius:18px;padding:9px 14px;margin:4px;font-weight:700}
 #mokiLivePanel video{width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:12px;margin-top:8px}
 .moki-live-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;border-bottom:1px solid #444}
-#cameraSoundLibrary{max-height:170px;overflow:auto;width:100%;margin-top:8px}#cameraSoundLibrary .moki-live-item{font-size:12px}#cameraSoundLibrary button{font-size:11px;padding:6px 10px}#mokiVideoEditor{position:relative;z-index:9;margin:6px 14px;padding:12px;background:#171717;border:1px solid #555;border-radius:14px;color:#fff}#mokiVideoEditor label{display:inline-flex;align-items:center;gap:5px;margin:5px;font-size:12px}#mokiVideoEditor input,#mokiVideoEditor select{width:70px;background:#333;color:#fff;border:1px solid #666;border-radius:7px;padding:6px}#mokiVideoEditor button{background:#fff;color:#111;border-radius:18px;padding:8px 12px}#cameraLive.effect-glow{filter:brightness(1.12) saturate(1.2)}#cameraLive.effect-bright{filter:brightness(1.2) contrast(.95)}#cameraLive.effect-softskin{filter:brightness(1.05) saturate(.88) contrast(.92)}</style>
+#cameraSoundLibrary{max-height:170px;overflow:auto;width:100%;margin-top:8px}#cameraSoundLibrary .moki-live-item{font-size:12px}#cameraSoundLibrary button{font-size:11px;padding:6px 10px}#mokiVideoEditor{position:relative;z-index:9;margin:6px 14px;padding:12px;background:#171717;border:1px solid #555;border-radius:14px;color:#fff}#mokiVideoEditor label{display:inline-flex;align-items:center;gap:5px;margin:5px;font-size:12px}#mokiVideoEditor input,#mokiVideoEditor select{width:70px;background:#333;color:#fff;border:1px solid #666;border-radius:7px;padding:6px}#mokiVideoEditor button{background:#fff;color:#111;border-radius:18px;padding:8px 12px}#cameraLive.effect-glow{filter:brightness(1.12) saturate(1.2)}#cameraLive.effect-bright{filter:brightness(1.2) contrast(.95)}#cameraLive.effect-softskin{filter:brightness(1.05) saturate(.88) contrast(.92)}#mokiLiveChatLog{max-height:100px;overflow:auto;font-size:12px;background:#202020;border-radius:8px;padding:6px}#mokiLiveChatForm{display:flex;gap:6px}#mokiLiveChatForm input{flex:1;min-width:0}#mokiLiveChatForm button{flex:0 0 auto}#mokiLiveViewerCount{font-size:12px;color:#ccc}</style>
 </head>
 <body>
 <header><strong>Moki</strong><span id="topUser" class="muted"></span><button id="logout" class="hidden">Logout</button></header>
@@ -198,6 +198,9 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <video id="mokiLiveHostVideo" autoplay muted playsinline hidden></video>
   <div id="mokiLiveList"><button id="mokiRefreshLives" type="button">Refresh LIVE list</button><p>LIVE များကို ရှာဖွေနေသည်…</p></div>
   <video id="mokiLiveViewerVideo" autoplay playsinline controls hidden></video>
+  <p id="mokiLiveViewerCount">Viewers: 0</p>
+  <div id="mokiLiveChatLog" aria-live="polite"></div>
+  <form id="mokiLiveChatForm"><input id="mokiLiveChatInput" maxlength="300" placeholder="LIVE comment…"><button type="submit">Send</button></form>
   <button id="mokiLeaveLive" type="button" hidden>Leave LIVE</button>
  </section>
  <div id="cameraEffectPanel" hidden>
@@ -1271,20 +1274,26 @@ async function mokiLiveStartHost(){
   mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCameraStream;
   $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
   $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;
-  mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');
+  mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='Viewers: 0';
   const channel=client.channel('moki-live-host-'+mokiLiveStreamId)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new));
   mokiLiveChannel=channel;
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
  }catch(e){mokiLiveStatus('LIVE စတင်မရပါ: '+e.message)}
 }
+function mokiLiveChatLine(label,message){const line=document.createElement('p');line.textContent=label+': '+message;$('mokiLiveChatLog').append(line);$('mokiLiveChatLog').scrollTop=$('mokiLiveChatLog').scrollHeight}
 async function mokiLiveHostSignal(row){
  if(!row||row.stream_id!==mokiLiveStreamId||!mokiLiveHostStream)return;
  const viewer=row.sender_id;
  try{
+  if(row.signal_type==='comment'||row.signal_type==='reaction'){
+   const message=String(row.payload?.message||'').slice(0,300);mokiLiveChatLine('Viewer',message);
+   for(const id of mokiLiveHostPeers.keys())void mokiLiveSend(mokiLiveStreamId,id,row.signal_type,{message}).catch(()=>{});
+   return;
+  }
   if(row.signal_type==='join'){
    if(mokiLiveHostPeers.has(viewer))return;
-   const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);
+   const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
    mokiLiveHostStream.getTracks().forEach(t=>pc.addTrack(t,mokiLiveHostStream));
    pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(console.warn)};
    pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer)}};
@@ -1339,14 +1348,15 @@ async function mokiLiveJoin(item){
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new));
   mokiLiveChannel=channel;
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
-  await mokiLiveSend(item.id,item.host_id,'join',{});
+  await mokiLiveSend(item.id,item.host_id,'join',{});$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='LIVE'
   $('mokiLeaveLive').hidden=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');
  }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);await mokiLiveLeave()}
 }
 async function mokiLiveViewerSignal(row){
- if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId||!mokiLiveViewerPc)return;
+ if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId)return;
  try{
-  const pc=mokiLiveViewerPc;
+  if(row.signal_type==='comment'||row.signal_type==='reaction'){mokiLiveChatLine('LIVE',String(row.payload?.message||'').slice(0,300));return}
+  const pc=mokiLiveViewerPc;if(!pc)return;
   if(row.signal_type==='offer'){
    await pc.setRemoteDescription(new RTCSessionDescription(row.payload));
    while(mokiLiveIceQueues.get('viewer')?.length)await pc.addIceCandidate(new RTCIceCandidate(mokiLiveIceQueues.get('viewer').shift()));
@@ -1378,6 +1388,14 @@ $('mokiStartLive').onclick=()=>void mokiLiveStartHost();
 $('mokiStopLive').onclick=()=>void mokiLiveStopHost();
 $('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
 $('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
+$('mokiLiveChatForm').onsubmit=async e=>{
+ e.preventDefault();const message=$('mokiLiveChatInput').value.trim();if(!message)return;
+ try{
+  if(mokiLiveStreamId){for(const id of mokiLiveHostPeers.keys())await mokiLiveSend(mokiLiveStreamId,id,'comment',{message});mokiLiveChatLine('You',message)}
+  else if(mokiLiveViewerStreamId&&mokiLiveViewerId){await mokiLiveSend(mokiLiveViewerStreamId,mokiLiveViewerId,'comment',{message});mokiLiveChatLine('You',message)}
+  $('mokiLiveChatInput').value='';
+ }catch(err){mokiLiveStatus('Comment မပို့နိုင်ပါ: '+err.message)}
+};
 
 document.querySelectorAll('#cameraDuration [data-duration]').forEach(b=>b.onclick=()=>{mokiCameraDuration=Number(b.dataset.duration);document.querySelectorAll('#cameraDuration [data-duration]').forEach(x=>x.classList.toggle('active',x===b))});
 document.querySelectorAll('#cameraDuration [data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cameraDuration [data-mode]').forEach(x=>x.classList.toggle('active',x===b));const isText=b.dataset.mode==='text';$('cameraCaption').style.display=isText?'block':'';$('cameraCaption').placeholder=isText?'Write something...':'Add a caption...';$('cameraCapture').hidden=isText||!!mokiCameraBlob;$('cameraPublish').disabled=isText?!$('cameraCaption').value.trim():!mokiCameraBlob;$('mokiCameraStudio').classList.toggle('ready',isText||!!mokiCameraBlob);$('cameraStatus').textContent=isText?'Text Post — စာသားရေးပြီး Next နှိပ်ပါ။':'Camera mode';});
