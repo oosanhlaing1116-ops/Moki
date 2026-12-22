@@ -3826,6 +3826,57 @@ adminButton.onclick=async()=>{
   'Creator payout fee: '+(commission.creator_payout_fee_bps==null?'Not set':(commission.creator_payout_fee_bps/100)+'%'),
   'Posted transactions: '+(ledger.posted_transaction_count||0)
  ]);
+ const policyBox=document.createElement('section');policyBox.className='card';policyBox.style.gridColumn='1 / -1';
+ const policyTitle=document.createElement('h3');policyTitle.textContent='Commission Policy Settings';policyBox.append(policyTitle);
+ const policyHelp=document.createElement('p');policyHelp.textContent='Enter fee rates as basis points (100 = 1%). Blank means not configured. Saving rates keeps charging disabled; enabling is blocked until platform approvals are complete.';policyBox.append(policyHelp);
+ const feeFields=[
+  ['Coin purchase fee (bps)','coin_purchase_fee_bps'],
+  ['LIVE gift fee (bps)','live_gift_fee_bps'],
+  ['Video gift fee (bps)','video_gift_fee_bps'],
+  ['Creator payout fee (bps)','creator_payout_fee_bps']
+ ];
+ const feeInputs={};
+ feeFields.forEach(([label,key])=>{
+  const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:8px 0;font-weight:600';
+  wrap.textContent=label;
+  const input=document.createElement('input');input.type='number';input.min='0';input.max='10000';input.step='1';
+  input.placeholder='Not set';input.value=commission[key]==null?'':String(commission[key]);
+  input.style.cssText='display:block;width:100%;max-width:260px;margin-top:4px;padding:10px;border:1px solid #aaa;border-radius:8px';
+  wrap.append(input);policyBox.append(wrap);feeInputs[key]=input;
+ });
+ const policyStatus=document.createElement('p');policyStatus.setAttribute('aria-live','polite');policyBox.append(policyStatus);
+ async function saveCommissionPolicy(enable){
+  if(user?.id!==uid)return;
+  const values={};
+  for(const [,key] of feeFields){
+   const raw=feeInputs[key].value.trim();
+   if(raw==='' ){values[key]=null;continue}
+   const n=Number(raw);
+   if(!Number.isInteger(n)||n<0||n>10000){policyStatus.textContent='Fee rates must be whole basis points from 0 to 10000.';return}
+   values[key]=n;
+  }
+  if(enable&&!confirm('Enable real-money commission charging? This requires all payment approvals and completed transaction integration.'))return;
+  const saveButton=enableButton;saveButton.disabled=true;policyStatus.textContent='Saving policy…';
+  try{
+   const {data:result,error:saveError}=await client.rpc('moki_admin_set_commission_policy',{
+    p_coin_purchase_fee_bps:values.coin_purchase_fee_bps,
+    p_live_gift_fee_bps:values.live_gift_fee_bps,
+    p_video_gift_fee_bps:values.video_gift_fee_bps,
+    p_creator_payout_fee_bps:values.creator_payout_fee_bps,
+    p_enabled:enable
+   });
+   if(saveError)throw saveError;
+   if(user?.id!==uid)return;
+   policyStatus.textContent=enable?'Policy enabled.':'Rates saved; commission charging remains disabled.';
+   await adminButton.onclick();
+  }catch(e){if(user?.id===uid)policyStatus.textContent='Policy not changed: '+(e.message||'Unknown error')}
+  finally{saveButton.disabled=false}
+ }
+ const saveButton=document.createElement('button');saveButton.type='button';saveButton.textContent='Save rates · keep disabled';
+ saveButton.onclick=()=>void saveCommissionPolicy(false);policyBox.append(saveButton);
+ const enableButton=document.createElement('button');enableButton.type='button';enableButton.className='secondary';enableButton.textContent='Enable commission policy';
+ enableButton.style.marginLeft='8px';enableButton.onclick=()=>void saveCommissionPolicy(true);policyBox.append(enableButton);
+ grid.append(policyBox);
  const payoutSummary=data?.creator_payout_summary||{};
  card('Creator Payout Overview',[
   'Requested: '+(payoutSummary.requested_count||0),
