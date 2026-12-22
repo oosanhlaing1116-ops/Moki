@@ -3913,7 +3913,43 @@ adminButton.onclick=async()=>{
  if(user?.id!==uid)return;
  grid.replaceChildren();
  if(error){grid.textContent='Payment Operations ဖတ်မရပါ: '+error.message;return}
+ const refreshedAt=new Date();
  const money=n=>'RM '+(Number(n||0)/100).toFixed(2);
+ const exportButton=document.createElement('button');
+ exportButton.type='button';exportButton.className='secondary';
+ exportButton.textContent='Export audit snapshot · CSV';
+ exportButton.style.cssText='width:100%;margin:8px 0;padding:12px';
+ exportButton.onclick=()=>{
+  if(user?.id!==uid)return;
+  const rows=[['section','metric','value']];
+  const add=(section,values)=>Object.entries(values||{}).forEach(([key,value])=>{
+   if(value===undefined||value===null||typeof value==='object')return;
+   rows.push([section,key,String(value)]);
+  });
+  add('snapshot',{generated_at:refreshedAt.toISOString(),currency:'MYR',note:'Admin read-only snapshot; not a provider statement'});
+  add('readiness',data?.readiness);
+  add('ledger',data?.ledger_summary);
+  add('commission_policy',data?.commission_policy);
+  add('creator_payouts',data?.creator_payout_summary);
+  add('paid_coin',data?.paid_coin_summary);
+  add('provider_events',data?.events);
+  add('exceptions',data?.exceptions);
+  add('chip_send_webhooks',data?.chip_send_webhooks);
+  (data?.reconciliation||[]).forEach((item,index)=>add('reconciliation_'+(index+1),item));
+  const csv=rows.map(row=>row.map(value=>{
+   let v=String(value??'');
+   if(/^[=+@\\-]/.test(v))v="'"+v;
+   return '"'+v.replace(/"/g,'""')+'"';
+  }).join(',')).join('\\r\\n');
+  const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='moki-payment-audit-'+refreshedAt.toISOString().replace(/[:.]/g,'-')+'.csv';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ grid.append(exportButton);
+ const refreshNote=document.createElement('p');refreshNote.textContent='Last refreshed: '+refreshedAt.toLocaleString()+' · CSV export contains summary metrics, no identity or bank details.';
+ refreshNote.style.cssText='font-size:12px;color:#777;margin:4px 0 12px';
+ grid.append(refreshNote);
  const card=(title,lines)=>{
   const box=document.createElement('section');box.className='card';box.style.gridColumn='1 / -1';
   const h=document.createElement('h3');h.textContent=title;box.append(h);
