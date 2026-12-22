@@ -345,7 +345,7 @@ async function showMokiBrowserNotification(row){
   new Notification('Moki',options);
  }catch(e){console.warn('Moki browser notification:',e)}
 }
-const MOKI_VAPID_PUBLIC_KEY='BAbCD8RBMBNejLgJtLS7pY0x3r3CmpqoL7sso0IITPYqmUphrzoOY58JkEoblZJrGB--Iw1oKRQMnpka3GgsVHg';
+const MOKI_VAPID_PUBLIC_KEY='BEE9alClwX17xg-8mZ-sQghuxsSbFdSES00imrpM_ulkjEZsBSCwlmx_HMkcxk83iQ8CP2K5c44Q04C2ndnYsss';
 function mokiVapidBytes(value){
  const padding='='.repeat((4-value.length%4)%4);
  const raw=atob((value+padding).replace(/-/g,'+').replace(/_/g,'/'));
