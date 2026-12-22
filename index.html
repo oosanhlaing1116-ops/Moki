@@ -37,6 +37,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <section id="chat" class="tab hidden"><div class="card"><h3>Inbox</h3><button onclick="switchTab('alerts')">Notifications <span id="alertBadge"></span></button><div class="card" style="margin:12px 0"><div class="row" style="justify-content:space-between;align-items:center"><h4 style="margin:4px 0">☎ Call History</h4><button id="refreshCallHistory" class="secondary" type="button">Refresh</button></div><div id="callHistory" class="muted">ခေါ်ဆိုမှုမှတ်တမ်း ဖတ်နေသည်…</div></div><div class="row" style="margin:8px 0"><button id="createGroupBtn" type="button" class="secondary">＋ Create Group</button></div><div id="groupPeople"></div><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div class="row"><button id="audioCallBtn" class="secondary" type="button">☎ Voice Call</button><button id="videoCallBtn" class="secondary" type="button">▣ Video Call</button></div><input id="messageSearch" type="search" placeholder="ဒီ Chat ထဲက စာများ ရှာရန်…" aria-label="Search messages" style="margin:8px 0"><div id="pinnedMessage" class="hidden" style="padding:9px 12px;margin:6px 0;border-left:3px solid var(--accent,#777);background:rgba(127,127,127,.12);border-radius:8px"><span id="pinnedMessageText"></span><button id="unpinMessage" type="button" class="secondary" style="float:right;padding:2px 8px">Unpin</button></div><div id="chatMessages" class="chatbox"></div><div id="replyPreview" class="hidden" style="padding:8px 10px;margin:6px 0;border-left:3px solid var(--accent,#777);background:rgba(127,127,127,.12);border-radius:8px"><span id="replyPreviewText"></span><button id="cancelReply" type="button" class="secondary" style="float:right;padding:2px 8px">×</button></div><small id="typingIndicator" class="muted" aria-live="polite"></small><div id="chatUploadStatus" class="muted" aria-live="polite" style="font-size:12px;margin:4px 0"></div><div class="row" style="gap:8px;align-items:center"><label for="chatAttachment" class="secondary" style="padding:9px 12px;border:1px solid var(--border);border-radius:9px;cursor:pointer">📎 Attach</label><input id="chatAttachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,audio/webm,audio/ogg,audio/mp4,audio/mpeg,audio/wav,audio/x-wav,audio/aac"><button id="recordVoiceBtn" type="button" class="secondary" style="padding:9px 12px;white-space:nowrap">🎙 Record voice</button> style="min-width:0;flex:1;font-size:12px"><button id="clearChatAttachment" type="button" class="secondary" style="padding:8px">×</button></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ သို့မဟုတ် ဖိုင်ပို့ပါ…"><button>Send</button></form></div></div><div id="callPanel" class="card hidden"><h3 id="callTitle">Call</h3><p id="callStatus" class="muted"></p><video id="remoteCallVideo" autoplay playsinline style="width:100%;max-height:42vh;background:#000;border-radius:12px" hidden></video><video id="localCallVideo" autoplay muted playsinline style="width:120px;max-height:140px;background:#222;border-radius:10px" hidden></video><audio id="remoteCallAudio" autoplay></audio><div id="incomingCallActions" class="row hidden"><button id="acceptCallBtn" type="button">Accept</button><button id="rejectCallBtn" class="secondary" type="button">Reject</button></div><button id="endCallBtn" class="secondary hidden" type="button">End Call</button></div></section>
 <section id="alerts" class="tab hidden"><div class="card"><h3>Notifications</h3><div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0"><button id="notificationAll" class="secondary" type="button">All</button><button id="notificationUnread" class="secondary" type="button">Unread</button><button id="markAllNotificationsRead" class="secondary" type="button">Mark all read</button></div><button id="enableBrowserNotifications" class="secondary" type="button">ဖုန်း Notification ဖွင့်ရန်</button><button id="sendTestPush" class="secondary" type="button" style="margin-left:6px">Test Push ပို့ရန်</button><p id="browserNotificationStatus" class="muted" aria-live="polite">Notification ခွင့်ပြုချက်ကို ကိုယ်တိုင်ဖွင့်နိုင်ပါသည်။</p><div id="notifications"></div></div></section>
 <section id="profile" class="tab hidden"><div class="card"><h3>My Profile</h3><button onclick="$('logout').click()">Logout</button><div class="profile-head"><img id="myAvatar" class="avatar" alt="Profile photo"><div><b id="myName"></b><div id="myEmail" class="muted"></div></div></div><p id="myHandle" class="muted" style="text-align:center"></p><p id="myBio" style="text-align:center"></p><button id="editToggle" type="button" style="width:100%">Edit profile</button><div id="editFields" class="hidden"><label>Display name</label><input id="displayName" maxlength="60"><label>Username</label><input id="username" maxlength="24"><label>Bio</label><textarea id="bio" maxlength="300"></textarea><label>Profile photo</label><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp"><button id="saveProfile">Save Profile</button></div><div class="row" id="profileStats" style="justify-content:space-around;text-align:center;background:var(--panel2);padding:12px;border-radius:12px;margin-top:14px"><div><b id="myPostCount">0</b><div class="muted">Posts</div></div><div><b id="myFollowerCount">0</b><div class="muted">Followers</div></div><div><b id="myFollowingCount">0</b><div class="muted">Following</div></div></div><p>Coins: <b id="coins">0</b></p><p id="profileMsg" class="muted"></p></div><div class="row"><button id="ownVideos">My videos</button><button id="favoriteVideos">★ Favorites</button><button id="watchHistory">◷ History</button><button id="blockedUsers">Blocked users</button></div><div id="myVideos"></div></section>
+<section id="publicProfile" class="tab hidden"><div class="card"><button id="publicProfileBack" class="secondary" type="button">← Back</button><div class="profile-head"><img id="publicAvatar" class="avatar" alt="Profile photo"><div><b id="publicName"></b><div id="publicHandle" class="muted"></div></div></div><p id="publicBio" style="text-align:center"></p><div class="row" style="justify-content:space-around;text-align:center;background:var(--panel2);padding:12px;border-radius:12px;margin-top:14px"><div><b id="publicPostCount">0</b><div class="muted">Posts</div></div><div><b id="publicFollowerCount">0</b><div class="muted">Followers</div></div><div><b id="publicFollowingCount">0</b><div class="muted">Following</div></div></div><div class="row"><button id="publicFollow" type="button">Follow</button><button id="publicMessage" class="secondary" type="button">Message</button></div><p id="publicProfileMsg" class="muted" aria-live="polite"></p></div><div id="publicVideos" class="grid"></div></section>
 </div></div>
 <script>
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
@@ -204,6 +205,58 @@ async function loadProfile(){
  stats.forEach((result,i)=>{const el=$(ids[i]);if(el)el.textContent=result.status==='fulfilled'&&!result.value.error?(result.value.count??0):'—'});
 }
 $('editToggle').onclick=()=>$('editFields').classList.toggle('hidden');
+let publicProfileRevision=0;
+async function openPublicProfile(profileId){
+ if(!user||!profileId)return;
+ if(profileId===user.id){switchTab('profile');return}
+ const uid=user.id,rev=++publicProfileRevision;
+ switchTab('publicProfile');
+ const msg=$('publicProfileMsg'),grid=$('publicVideos');
+ msg.textContent='Profile ဖတ်နေသည်…';grid.replaceChildren();
+ $('publicFollow').disabled=true;$('publicMessage').disabled=true;
+ try{
+  const [p,posts,followers,following,ownFollow]=await Promise.all([
+   client.from('profiles').select('id,username,display_name,bio,avatar_url').eq('id',profileId).maybeSingle(),
+   client.from('posts').select('id,content,media_url,media_type,created_at').eq('user_id',profileId).order('created_at',{ascending:false}).limit(60),
+   client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',profileId),
+   client.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',profileId),
+   client.from('follows').select('following_id').eq('follower_id',uid).eq('following_id',profileId).maybeSingle()
+  ]);
+  if(user?.id!==uid||rev!==publicProfileRevision)return;
+  if(p.error)throw p.error;if(!p.data){msg.textContent='ဒီအကောင့်ကို ရှာမတွေ့ပါ။';return}
+  const person=p.data;
+  $('publicAvatar').src=await resolveMokiMediaUrl(person.avatar_url)||'';
+  $('publicName').textContent=person.display_name||person.username||'Moki member';
+  $('publicHandle').textContent='@'+(person.username||'');$('publicBio').textContent=person.bio||'';
+  $('publicPostCount').textContent=posts.error?'—':(posts.data||[]).length;
+  $('publicFollowerCount').textContent=followers.error?'—':(followers.count??0);
+  $('publicFollowingCount').textContent=following.error?'—':(following.count??0);
+  let isFollowing=!!ownFollow.data;
+  const follow=$('publicFollow');follow.textContent=isFollowing?'Following ✓':'Follow +';follow.disabled=!!ownFollow.error;
+  follow.onclick=async()=>{
+   if(user?.id!==uid||follow.disabled)return;follow.disabled=true;
+   try{
+    const result=isFollowing?await client.from('follows').delete().eq('follower_id',uid).eq('following_id',profileId):await client.from('follows').insert({follower_id:uid,following_id:profileId});
+    if(result.error)throw result.error;
+    if(!isFollowing)await notify(profileId,'follow',null,'သင့်ကို Follow လုပ်ထားသည်။');
+    await openPublicProfile(profileId);
+   }catch(e){msg.textContent=e.message;follow.disabled=false}
+  };
+  $('publicMessage').disabled=false;$('publicMessage').onclick=()=>{if(user?.id===uid)openChat(profileId,person.display_name||person.username||'Moki member')};
+  if(posts.error)throw posts.error;
+  for(const post of posts.data||[]){
+   if(user?.id!==uid||rev!==publicProfileRevision)return;
+   const card=document.createElement('button');card.type='button';card.className='secondary';card.style.cssText='display:flex;flex-direction:column;gap:6px;min-width:0;text-align:left;aspect-ratio:auto';
+   const media=document.createElement(post.media_type?.startsWith('video')?'video':'img');media.style.cssText='width:100%;max-height:260px;object-fit:cover;border-radius:8px';media.src=await resolveMokiMediaUrl(post.media_url);
+   if(media.tagName==='VIDEO'){media.muted=true;media.preload='metadata';media.playsInline=true}else media.alt='Post';
+   const caption=document.createElement('span');caption.textContent=post.content||'';card.append(media,caption);
+   card.onclick=()=>{const url=new URL(location.href);url.searchParams.set('video',post.id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed')};
+   grid.append(card);
+  }
+  if(!grid.children.length)grid.textContent='ဒီအကောင့်မှာ Post မရှိသေးပါ။';msg.textContent='';
+ }catch(e){if(user?.id===uid&&rev===publicProfileRevision)msg.textContent='Profile ဖတ်မရပါ: '+e.message}
+}
+$('publicProfileBack').onclick=()=>switchTab('search');
 function getFavorites(uid){try{const a=JSON.parse(localStorage.getItem('moki-favorites:'+uid)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return []}}
 async function syncMokiFavorites(uid){
  const localIds=getFavorites(uid);
@@ -230,7 +283,7 @@ async function loadMyVideos(){
  for(const p of r.data){const b=document.createElement('button');const v=document.createElement(p.media_type?.startsWith('video')?'video':'img');if(p.media_url){v.src=await resolveMokiMediaUrl(p.media_url);if(v.tagName==='VIDEO'){v.preload='metadata';v.muted=true;v.playsInline=true}else v.alt='Post';b.append(v)}const label=document.createElement('small');label.textContent=p.media_type?.startsWith('video')?'▶':'▧';b.append(label);b.onclick=()=>{const url=new URL(location.href);url.searchParams.set('video',p.id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed')};grid.append(b)}
 }
 function switchTab(name,updateUrl=true,load=true){
- const allowed=['feed','friends','chat','alerts','profile','upload','search'];
+ const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search'];
  if(!allowed.includes(name))name='feed';
  document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));
  $(name).classList.remove('hidden');
@@ -467,7 +520,7 @@ $('searchPeople').onclick=async()=>{
  const [a,b,fr]=await Promise.all(['username','display_name'].map(k=>client.from('profiles').select('id,username,display_name,avatar_url').ilike(k,'%'+q.replace(/^@/,'')+'%').neq('id',uid).limit(20)).concat([client.from('follows').select('following_id').eq('follower_id',uid)]));
  if(!current())return;if(a.error||b.error||fr.error)throw a.error||b.error||fr.error;
  const followed=new Set(fr.data.map(x=>x.following_id)),people=[...new Map([...a.data,...b.data].map(p=>[p.id,p])).values()];out.replaceChildren();
- for(const p of people){const row=document.createElement('div');row.className='person';const av=document.createElement('div');av.innerHTML=await avatarHtml(p.avatar_url,p.display_name||p.username);const name=document.createElement('div');name.className='grow';name.textContent=(p.display_name||p.username)+' @'+p.username;const follow=document.createElement('button');follow.textContent=followed.has(p.id)?'Following':'Follow';follow.onclick=()=>toggleFollow(p.id,followed.has(p.id));const friend=document.createElement('button');friend.className='secondary';friend.textContent='Friend';friend.onclick=()=>addFriend(p.id);row.append(av,name,follow,friend);out.append(row)}
+ for(const p of people){const row=document.createElement('div');row.className='person';const av=document.createElement('div');av.innerHTML=await avatarHtml(p.avatar_url,p.display_name||p.username);const name=document.createElement('button');name.type='button';name.className='grow secondary';name.style.textAlign='left';name.textContent=(p.display_name||p.username)+' @'+p.username;name.onclick=()=>openPublicProfile(p.id);const follow=document.createElement('button');follow.textContent=followed.has(p.id)?'Following':'Follow';follow.onclick=()=>toggleFollow(p.id,followed.has(p.id));const friend=document.createElement('button');friend.className='secondary';friend.textContent='Friend';friend.onclick=()=>addFriend(p.id);row.append(av,name,follow,friend);out.append(row)}
  if(!people.length)out.textContent='No users found';
  }catch(e){if(current())out.textContent=e.message}
 };
@@ -547,7 +600,7 @@ async function loadNotifications(){
     if(!row.read_at)await markMokiNotificationRead(row.id);
     if(user?.id!==uid)return;
     if(row.post_id){const url=new URL(location.href);url.searchParams.set('video',row.post_id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed');}
-    else if(row.actor_id){const actor=await client.from('profiles').select('username').eq('id',row.actor_id).maybeSingle();if(user?.id!==uid)return;switchTab('search');$('peopleSearch').value=actor.data?.username||'';if(actor.data?.username)$('searchPeople').click();}
+    else if(row.actor_id){await openPublicProfile(row.actor_id);}
    };
    item.addEventListener('click',openTarget);
    item.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openTarget()}});
