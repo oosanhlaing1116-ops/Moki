@@ -367,7 +367,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <input id="mokiCreatorDocumentFile" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" style="width:100%;margin:8px 0">
    <button id="mokiCreatorDocumentUpload" type="button" style="width:100%">Upload private document</button>
    <p id="mokiCreatorDocumentStatus" role="status" style="font-size:12px;color:#666">No document uploaded in this session.</p>
-   <div id="mokiCreatorProfileVerificationStatus" style="font-size:12px;margin:8px 0;color:#555">Verification status loads securely.</div><div id="mokiCreatorDocumentList" style="font-size:12px;margin-top:8px">Your uploaded documents will appear here.</div>
+   <div id="mokiCreatorProfileVerificationStatus" style="font-size:12px;margin:8px 0;color:#555">Verification status loads securely.</div><div id="mokiCreatorDocumentList" style="font-size:12px;margin-top:8px">Your uploaded documents will appear here.</div><section style="border-top:1px solid #eee;margin-top:12px;padding-top:10px"><h4 style="margin:0 0 6px">Information requested by Moki</h4><button id="mokiCreatorInformationRequestsRefresh" type="button" style="width:100%">Refresh requests</button><div id="mokiCreatorInformationRequests" style="font-size:12px;margin-top:8px">No outstanding information request loaded.</div></section>
   </div>
   <p id="mokiPayoutProfileStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Payout verification has not started.</p>
   <div id="mokiCreatorPayoutProfileHistory" style="font-size:12px;color:#666;margin:8px 0">Profile activity history will appear here.</div>
@@ -418,7 +418,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <p id="mokiPayoutStagingStatus" role="status" style="font-size:12px;color:#666">Staging tests are disabled by default. CHIP staging secrets are also required.</p>
    <button id="mokiPayoutAdminRefresh" type="button" style="width:100%">Refresh payout queue</button>
    <div id="mokiPayoutAdminQueue" style="margin-top:12px;font-size:13px"></div>
-   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div><h4 style="margin:16px 0 6px">Identity &amp; business verification decisions · latest 100</h4><button id="mokiCreatorProfileVerificationAuditRefresh" type="button" style="width:100%">Refresh profile verification audit</button><div id="mokiCreatorProfileVerificationAudit" style="font-size:12px;margin-top:8px">Profile verification decisions are append-only.</div><h4 style="margin:16px 0 6px">Private verification documents</h4><button id="mokiCreatorDocumentAdminRefresh" type="button" style="width:100%">Refresh document review queue</button><div id="mokiCreatorDocumentAdminList" style="font-size:12px;margin-top:8px">Private document queue loads with verification review.</div><h4 style="margin:16px 0 6px">Document decision audit · latest 100</h4><button id="mokiCreatorDocumentAuditRefresh" type="button" style="width:100%">Refresh document decision audit</button><div id="mokiCreatorDocumentAudit" style="font-size:12px;margin-top:8px">Document decisions are append-only.</div></div>
+   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div><h4 style="margin:16px 0 6px">Identity &amp; business verification decisions · latest 100</h4><button id="mokiCreatorProfileVerificationAuditRefresh" type="button" style="width:100%">Refresh profile verification audit</button><div id="mokiCreatorProfileVerificationAudit" style="font-size:12px;margin-top:8px">Profile verification decisions are append-only.</div><h4 style="margin:16px 0 6px">Private verification documents</h4><button id="mokiCreatorDocumentAdminRefresh" type="button" style="width:100%">Refresh document review queue</button><div id="mokiCreatorDocumentAdminList" style="font-size:12px;margin-top:8px">Private document queue loads with verification review.</div><h4 style="margin:16px 0 6px">Creator information requests</h4><button id="mokiCreatorInformationRequestsAdminRefresh" type="button" style="width:100%">Refresh information requests</button><div id="mokiCreatorInformationRequestsAdmin" style="font-size:12px;margin-top:8px">Information requests appear here.</div><h4 style="margin:16px 0 6px">Document decision audit · latest 100</h4><button id="mokiCreatorDocumentAuditRefresh" type="button" style="width:100%">Refresh document decision audit</button><div id="mokiCreatorDocumentAudit" style="font-size:12px;margin-top:8px">Document decisions are append-only.</div></div>
    <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
     <h4 style="margin:0 0 8px">Creator payout audit history · latest 100</h4>
     <button id="mokiPayoutAuditRefresh" type="button" style="width:100%">Refresh audit history</button>
@@ -1004,6 +1004,7 @@ async function loadMokiAdminPayoutQueue(){
   $('mokiPayoutAdminPanel').classList.remove('hidden');
   void loadMokiCreatorVerificationQueue();
   void loadMokiCreatorDocumentAdminQueue();
+  void loadMokiCreatorInformationRequestsAdmin();
   void loadMokiCreatorDocumentAudit();
   const r=readiness.data||{},ready=!!r.creator_payouts_enabled,staging=!!r.staging_payouts_enabled;
   $('mokiPayoutAdminReadiness').textContent='Real-money creator payouts: '+(ready?'ENABLED':'LOCKED')+
@@ -1193,6 +1194,30 @@ async function loadMokiCreatorPayoutOnboardingProgress(){
    :'Withdrawals are locked. Complete the required creator steps and wait for Moki and payment-provider approvals.';
  }catch(e){if(user?.id===uid)host.textContent='Unable to load payout progress: '+(e.message||'Unknown error')}
 }
+async function loadMokiCreatorInformationRequests(){
+ const uid=user?.id,host=$('mokiCreatorInformationRequests');if(!uid||!host)return;
+ host.textContent='Loading information requests…';
+ try{
+  const {data,error}=await client.rpc('moki_creator_list_information_requests');if(error)throw error;if(user?.id!==uid)return;
+  const rows=Array.isArray(data)?data:[];host.replaceChildren();
+  if(!rows.length){host.textContent='No information requests.';return}
+  rows.forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px;margin:8px 0';
+   const title=document.createElement('strong');title.textContent=(item.document_type?String(item.document_type).replaceAll('_',' ')+' · ':'')+String(item.status||'open').toUpperCase();card.append(title);
+   const message=document.createElement('p');message.style.cssText='white-space:pre-wrap;line-height:1.5';message.textContent=String(item.message||'');card.append(message);
+   if(item.creator_response){const response=document.createElement('p');response.style.cssText='color:#666;white-space:pre-wrap';response.textContent='Your response: '+item.creator_response;card.append(response)}
+   if(item.status!=='resolved'){
+    const input=document.createElement('textarea');input.rows=2;input.maxLength=2000;input.placeholder='Reply with the requested information (3–2000 characters)';input.style.cssText='width:100%;box-sizing:border-box;padding:9px;border:1px solid #ddd;border-radius:8px;margin:6px 0';
+    if(item.creator_response)input.value=item.creator_response;
+    const send=document.createElement('button');send.type='button';send.textContent=item.status==='responded'?'Update response':'Send response';
+    send.onclick=async()=>{const value=input.value.trim();if(value.length<3){input.setCustomValidity('Please enter at least 3 characters.');input.reportValidity();return}input.setCustomValidity('');if(!confirm('Send this response to the Moki review team?'))return;send.disabled=true;try{const result=await client.rpc('moki_creator_respond_information_request',{p_request_id:item.id,p_response:value});if(result.error)throw result.error;if(user?.id!==uid)return;await loadMokiCreatorInformationRequests()}catch(e){if(user?.id===uid)message.textContent='Response not sent: '+(e.message||'Unknown error')}finally{send.disabled=false}};
+    card.append(input,send);
+   }
+   host.append(card);
+  });
+ }catch(e){if(user?.id===uid)host.textContent='Information requests unavailable: '+(e.message||'Unknown error')}
+}
+$('mokiCreatorInformationRequestsRefresh')?.addEventListener('click',()=>void loadMokiCreatorInformationRequests());
 async function loadMokiCreatorDocumentList(){
  const uid=user?.id,host=$('mokiCreatorDocumentList');if(!uid||!host)return;
  try{
@@ -1204,7 +1229,7 @@ async function loadMokiCreatorDocumentList(){
   host.replaceChildren();const rows=Array.isArray(data)?data:[];
   if(!rows.length){host.textContent='No documents uploaded.';await loadMokiCreatorPayoutOnboardingProgress();return}
   rows.forEach(row=>{const line=document.createElement('p');line.style.cssText='padding:7px 0;border-bottom:1px solid #eee';line.textContent=String(row.document_type).replaceAll('_',' ')+' · '+row.review_status+' · '+new Date(row.uploaded_at).toLocaleString('en-MY');host.append(line)});
-  await loadMokiCreatorPayoutOnboardingProgress();
+  await Promise.all([loadMokiCreatorPayoutOnboardingProgress(),loadMokiCreatorInformationRequests()]);
  }catch(e){if(user?.id===uid)host.textContent='Document list unavailable: '+e.message}
 }
 async function uploadMokiCreatorVerificationDocument(){
@@ -1267,10 +1292,37 @@ async function loadMokiCreatorDocumentAdminQueue(){
    if(row.review_note)note.value=row.review_note;
    const save=document.createElement('button');save.type='button';save.dataset.docReviewSave='1';save.textContent='Save document decision';save.onclick=()=>void reviewMokiCreatorDocument(row.id,card);
    const result=document.createElement('small');result.dataset.docReviewResult='1';result.style.color='#666';result.textContent=row.reviewed_at?'Last reviewed '+new Date(row.reviewed_at).toLocaleString('en-MY')+(row.review_note?' · '+row.review_note:''):'Not reviewed yet';
-   controls.append(select,note,save,result);card.append(controls);host.append(card);
+   controls.append(select,note,save,result);
+   const requestBox=document.createElement('div');requestBox.style.cssText='border-top:1px solid #eee;margin-top:10px;padding-top:9px;display:grid;gap:7px';
+   const requestMessage=document.createElement('textarea');requestMessage.rows=2;requestMessage.maxLength=2000;requestMessage.placeholder='Request missing or clearer information from this creator (3–2000 characters)';requestMessage.style.cssText='width:100%;box-sizing:border-box;padding:9px;border:1px solid #ddd;border-radius:8px';
+   const requestButton=document.createElement('button');requestButton.type='button';requestButton.textContent='Send information request';requestButton.onclick=async()=>{const message=requestMessage.value.trim();if(message.length<3){requestMessage.setCustomValidity('Enter at least 3 characters.');requestMessage.reportValidity();return}requestMessage.setCustomValidity('');if(!confirm('Send this information request to the creator?'))return;requestButton.disabled=true;try{const result=await client.rpc('moki_admin_create_creator_information_request',{p_creator_id:row.creator_id,p_document_id:row.id,p_message:message});if(result.error)throw result.error;requestMessage.value='';requestMessage.placeholder='Request sent. You can send another request if needed.';await loadMokiCreatorInformationRequestsAdmin()}catch(e){requestMessage.setCustomValidity(e.message||'Request failed');requestMessage.reportValidity()}finally{requestButton.disabled=false}};
+   requestBox.append(requestMessage,requestButton);card.append(controls,requestBox);host.append(card);
   }
  }catch(e){if(user?.id===uid)host.textContent='Document queue unavailable: '+e.message}
 }
+async function loadMokiCreatorInformationRequestsAdmin(){
+ const uid=user?.id,host=$('mokiCreatorInformationRequestsAdmin');if(!uid||!host)return;
+ host.textContent='Loading creator information requests…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_list_creator_information_requests',{p_limit:100});if(error)throw error;if(user?.id!==uid)return;
+  const rows=Array.isArray(data)?data:[];host.replaceChildren();
+  if(!rows.length){host.textContent='No information requests recorded.';return}
+  rows.forEach(item=>{
+   const card=document.createElement('article');card.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px;margin:8px 0';
+   const title=document.createElement('strong');title.textContent=(item.legal_name||'Creator')+' · '+String(item.document_type||'general request').replaceAll('_',' ')+' · '+String(item.status||'open').toUpperCase();card.append(title);
+   const creator=document.createElement('p');creator.style.cssText='font-size:11px;color:#777';creator.textContent='Creator ID: '+String(item.creator_id||'').slice(0,8)+' · '+new Date(item.created_at).toLocaleString('en-MY');card.append(creator);
+   const message=document.createElement('p');message.style.cssText='white-space:pre-wrap';message.textContent=String(item.message||'');card.append(message);
+   if(item.creator_response){const response=document.createElement('p');response.style.cssText='white-space:pre-wrap;color:#555';response.textContent='Creator response: '+item.creator_response;card.append(response)}
+   if(item.status!=='resolved'){
+    const note=document.createElement('textarea');note.rows=2;note.maxLength=1000;note.placeholder='Resolution note (3–1000 characters)';note.style.cssText='width:100%;box-sizing:border-box;padding:9px;border:1px solid #ddd;border-radius:8px';
+    const resolve=document.createElement('button');resolve.type='button';resolve.textContent='Resolve request';resolve.onclick=async()=>{const value=note.value.trim();if(value.length<3){note.setCustomValidity('Enter a resolution note of at least 3 characters.');note.reportValidity();return}note.setCustomValidity('');if(!confirm('Mark this information request as resolved?'))return;resolve.disabled=true;try{const result=await client.rpc('moki_admin_resolve_creator_information_request',{p_request_id:item.id,p_resolution_note:value});if(result.error)throw result.error;if(user?.id!==uid)return;await loadMokiCreatorInformationRequestsAdmin()}catch(e){if(user?.id===uid)note.setCustomValidity(e.message||'Could not resolve request');note.reportValidity()}finally{resolve.disabled=false}};
+    card.append(note,resolve);
+   }
+   host.append(card);
+  });
+ }catch(e){if(user?.id===uid)host.textContent='Information request queue unavailable: '+(e.message||'Unknown error')}
+}
+$('mokiCreatorInformationRequestsAdminRefresh')?.addEventListener('click',()=>void loadMokiCreatorInformationRequestsAdmin());
 async function loadMokiCreatorDocumentAudit(){
  const uid=user?.id,host=$('mokiCreatorDocumentAudit');if(!uid||!host)return;
  host.textContent='Loading document decision audit…';
@@ -1282,6 +1334,7 @@ async function loadMokiCreatorDocumentAudit(){
  }catch(e){if(user?.id===uid)host.textContent='Document audit unavailable: '+e.message}
 }
 $('mokiCreatorDocumentAdminRefresh')?.addEventListener('click',()=>void loadMokiCreatorDocumentAdminQueue());
+$('mokiCreatorInformationRequestsAdminRefresh')?.addEventListener('click',()=>void loadMokiCreatorInformationRequestsAdmin());
 $('mokiCreatorDocumentAuditRefresh')?.addEventListener('click',()=>void loadMokiCreatorDocumentAudit());
 let mokiCreatorVerificationRows=[];
 async function recordMokiCreatorVerificationReview(creatorId,action,reason,button,status){
@@ -2152,7 +2205,7 @@ function switchTab(name,updateUrl=true,load=true){
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  clearMokiPaymentHistory();clearMokiOfflinePage();clearMokiStudio();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
- if(name==='mokiRevenuePage'){$('mokiRevenueCoins').textContent=$('coins').textContent||'0';renderMokiRevenue();void loadMokiPaymentHistory();const paymentReturn=new URL(location.href).searchParams.get('moki_checkout');if(paymentReturn==='success')$('mokiTestVerify').click();else if(paymentReturn==='cancel')$('mokiTestPaymentStatus').textContent='Test checkout canceled.'}if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage'){void loadMokiStudio();void loadMokiPayoutProfile();}if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
+ if(name==='mokiRevenuePage'){$('mokiRevenueCoins').textContent=$('coins').textContent||'0';renderMokiRevenue();void loadMokiPaymentHistory();const paymentReturn=new URL(location.href).searchParams.get('moki_checkout');if(paymentReturn==='success')$('mokiTestVerify').click();else if(paymentReturn==='cancel')$('mokiTestPaymentStatus').textContent='Test checkout canceled.'}if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage'){void loadMokiStudio();void loadMokiPayoutProfile();void loadMokiCreatorDocumentList();}if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveViewerStreamId)void mokiLiveLeave();if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
