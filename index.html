@@ -1966,10 +1966,12 @@ $('clearChatAttachment').addEventListener('click',()=>{$('chatAttachment').value
 $('sendForm').onsubmit=async e=>{
  e.preventDefault();
  const content=$('messageText').value.trim(),selectedFile=$('chatAttachment').files[0],file=selectedFile||(mokiVoiceBlob?new File([mokiVoiceBlob],'voice-message.'+(mokiVoiceBlob.type.includes('ogg')?'ogg':mokiVoiceBlob.type.includes('mp4')?'m4a':'webm'),{type:mokiVoiceBlob.type.split(';')[0]||'audio/webm'}):null),peer=activeChat,uid=user?.id,b=$('sendForm').querySelector('button');
+ const isGroup=!!window.mokiActiveGroup;
  if((!content&&!file)||!peer||!uid||b.disabled)return;
  if(!navigator.onLine){const message='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Message မပို့ရသေးပါ။ ရေးထားသောစာသားနှင့် ရွေးထားသောဖိုင်ကို မဖျက်ထားပါ။ အင်တာနက်ပြန်ရပါက Send ကို ကိုယ်တိုင်နှိပ်ပြီး ပြန်ပို့ပါ။';$('chatUploadStatus').textContent=message;alert(message);return;}
+ b.disabled=true;
  const pendingAttachmentSave=mokiAttachmentSaveTasks.get(uid+':'+peer);if(pendingAttachmentSave)await pendingAttachmentSave;
- if(window.mokiActiveGroup){
+ if(isGroup){
   if(!content&&!file)return;
   b.disabled=true;let groupUploadedPath=null;
   try{
