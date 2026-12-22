@@ -2693,6 +2693,17 @@ function mokiLiveCount(){
  for(const [viewer] of connected){
   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border:1px solid #555;border-radius:8px';
   const label=document.createElement('span');label.textContent='Viewer · '+viewer.slice(0,8);
+  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end';
+  const mute=document.createElement('button');mute.type='button';mute.textContent='Mute 10 min';mute.style.cssText='background:#76551c;color:#fff;border-radius:16px;padding:7px 10px';
+  mute.onclick=async()=>{
+   const streamId=mokiLiveStreamId;
+   if(!streamId||!confirm('ဒီ Viewer ရဲ့ comment ကို ၁၀ မိနစ်ပိတ်မလား?'))return;
+   mute.disabled=true;
+   const result=await client.rpc('moki_live_host_mute_viewer',{p_stream_id:streamId,p_viewer_id:viewer,p_minutes:10,p_reason:'Muted by LIVE host'});
+   if(mokiLiveStreamId!==streamId)return;
+   if(result.error){alert('Mute မအောင်မြင်ပါ: '+result.error.message);mute.disabled=false;return}
+   mute.textContent='Muted 10 min';mokiLiveChatLine('LIVE moderation','Viewer comment ကို ၁၀ မိနစ်ပိတ်ထားပါတယ်။');
+  };
   const kick=document.createElement('button');kick.type='button';kick.textContent='Remove & block';kick.style.cssText='background:#8b2525;color:#fff;border-radius:16px;padding:7px 10px';
   kick.onclick=async()=>{
    const streamId=mokiLiveStreamId;
@@ -2706,7 +2717,7 @@ function mokiLiveCount(){
    if(pc)mokiLiveDropPeer(viewer,pc);
    mokiLiveChatLine('LIVE moderation','Viewer ကို Host က ဖယ်ရှားထားပါတယ်။');
   };
-  row.append(label,kick);manager.append(row);
+  actions.append(mute,kick);row.append(label,actions);manager.append(row);
  }
 }
 async function mokiLiveHostSignal(row){
@@ -2715,6 +2726,8 @@ async function mokiLiveHostSignal(row){
  try{
   if(row.signal_type==='comment'||row.signal_type==='reaction'){
    if(mokiLiveCommentsPaused||mokiLiveHostPeers.get(viewer)?.connectionState!=='connected')return;
+   const muteCheck=await client.rpc('moki_live_is_viewer_muted',{p_stream_id:stream,p_viewer_id:viewer});
+   if(stream!==mokiLiveStreamId||muteCheck.error||muteCheck.data)return;
    const now=Date.now();if(now-(mokiLiveCommentTimes.get(viewer)||0)<1000)return;mokiLiveCommentTimes.set(viewer,now);
    const message=String(row.payload?.message||'').slice(0,300);if(!message.trim())return; mokiLiveChatLine('Viewer',message);
    for(const id of mokiLiveHostPeers.keys())if(id!==viewer&&mokiLiveHostPeers.get(id)?.connectionState==='connected')void mokiLiveSend(mokiLiveStreamId,id,row.signal_type,{message}).catch(()=>{});
