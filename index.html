@@ -3908,10 +3908,11 @@ adminButton.onclick=async()=>{
   'External payout clearing (not revenue): '+money(ledger.payout_clearing_balance_minor),
   'Incoming payment clearing (not revenue): '+money(ledger.payment_clearing_balance_minor),
   'Actually posted platform fees: '+money(ledger.posted_platform_fees_minor),
-  'Commission policy: '+(commission.enabled&&commission.configured?'Configured and enabled':'Not configured · no commission charged'),
+  'Commission policy: '+(commission.configured?(commission.enabled?'Configured and enabled':'Rates configured · charging disabled'):'Not configured · no commission charged'),
   'LIVE gift fee: '+(commission.live_gift_fee_bps==null?'Not set':(commission.live_gift_fee_bps/100)+'%'),
   'Coin purchase fee: '+(commission.coin_purchase_fee_bps==null?'Not set':(commission.coin_purchase_fee_bps/100)+'%'),
-  'Creator payout fee: '+(commission.creator_payout_fee_bps==null?'Not set':(commission.creator_payout_fee_bps/100)+'%'),
+  'Video gift fee (not implemented): '+(commission.video_gift_fee_bps==null?'Not set':(commission.video_gift_fee_bps/100)+'%'),
+  'Creator payout fee (not implemented): '+(commission.creator_payout_fee_bps==null?'Not set':(commission.creator_payout_fee_bps/100)+'%'),
   'Posted transactions: '+(ledger.posted_transaction_count||0)
  ]);
  const policyBox=document.createElement('section');policyBox.className='card';policyBox.style.gridColumn='1 / -1';
