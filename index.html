@@ -134,7 +134,10 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 #mokiLivePanel button{background:#fff;color:#111;border-radius:18px;padding:9px 14px;margin:4px;font-weight:700}
 #mokiLivePanel video{width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:12px;margin-top:8px}
 .moki-live-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;border-bottom:1px solid #444}
-#cameraSoundLibrary{max-height:170px;overflow:auto;width:100%;margin-top:8px}#cameraSoundLibrary .moki-live-item{font-size:12px}#cameraSoundLibrary button{font-size:11px;padding:6px 10px}#mokiVideoEditor{position:relative;z-index:9;margin:6px 14px;padding:12px;background:#171717;border:1px solid #555;border-radius:14px;color:#fff}#mokiVideoEditor label{display:inline-flex;align-items:center;gap:5px;margin:5px;font-size:12px}#mokiVideoEditor input,#mokiVideoEditor select{width:70px;background:#333;color:#fff;border:1px solid #666;border-radius:7px;padding:6px}#mokiVideoEditor button{background:#fff;color:#111;border-radius:18px;padding:8px 12px}#cameraLive.effect-glow{filter:brightness(1.12) saturate(1.2)}#cameraLive.effect-bright{filter:brightness(1.2) contrast(.95)}#cameraLive.effect-softskin{filter:brightness(1.05) saturate(.88) contrast(.92)}#mokiLiveChatLog{max-height:100px;overflow:auto;font-size:12px;background:#202020;border-radius:8px;padding:6px}#mokiLiveChatForm{display:flex;gap:6px}#mokiLiveChatForm input{flex:1;min-width:0}#mokiLiveChatForm button{flex:0 0 auto}#mokiLiveViewerCount{font-size:12px;color:#ccc}#cameraSoundPanel input[type=range]{width:100px;accent-color:#fff}#cameraSoundPreview{min-width:76px}</style>
+#cameraSoundLibrary{max-height:170px;overflow:auto;width:100%;margin-top:8px}#cameraSoundLibrary .moki-live-item{font-size:12px}#cameraSoundLibrary button{font-size:11px;padding:6px 10px}#mokiVideoEditor{position:relative;z-index:9;margin:6px 14px;padding:12px;background:#171717;border:1px solid #555;border-radius:14px;color:#fff}#mokiVideoEditor label{display:inline-flex;align-items:center;gap:5px;margin:5px;font-size:12px}#mokiVideoEditor input,#mokiVideoEditor select{width:70px;background:#333;color:#fff;border:1px solid #666;border-radius:7px;padding:6px}#mokiVideoEditor button{background:#fff;color:#111;border-radius:18px;padding:8px 12px}#cameraLive.effect-glow{filter:brightness(1.12) saturate(1.2)}#cameraLive.effect-bright{filter:brightness(1.2) contrast(.95)}#cameraLive.effect-softskin{filter:brightness(1.05) saturate(.88) contrast(.92)}#mokiLiveChatLog{max-height:100px;overflow:auto;font-size:12px;background:#202020;border-radius:8px;padding:6px}#mokiLiveChatForm{display:flex;gap:6px}#mokiLiveChatForm input{flex:1;min-width:0}#mokiLiveChatForm button{flex:0 0 auto}#mokiLiveViewerCount{font-size:12px;color:#ccc}#cameraSoundPanel input[type=range]{width:100px;accent-color:#fff}#cameraSoundPreview{min-width:76px}
+/* Moki account tools and settings */
+#mokiToolsPage,#mokiSettingsPage{background:#f5f5f5;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px}#mokiToolsPage h2,#mokiSettingsPage h2{font-size:30px;font-weight:850;margin:26px 0}#mokiToolsPage .tool-group,#mokiSettingsPage .tool-group{margin:22px 0}#mokiToolsPage .tool-label,#mokiSettingsPage .tool-label{color:#888;font-weight:750;margin:20px 0 10px}#mokiToolsPage .tool-card,#mokiSettingsPage .tool-card{background:#fff;border-radius:8px;overflow:hidden}#mokiToolsPage .tool-row,#mokiSettingsPage .tool-row{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:18px 16px;border-radius:0;background:#fff;color:#111;border-bottom:1px solid #eee;font-weight:750;font-size:17px}#mokiToolsPage .tool-row:last-child,#mokiSettingsPage .tool-row:last-child{border-bottom:0}#mokiToolsPage .tool-row .tool-icon,#mokiSettingsPage .tool-row .tool-icon{width:26px;font-size:22px;text-align:center;color:#555}#mokiToolsPage .tool-row .tool-arrow,#mokiSettingsPage .tool-row .tool-arrow{margin-left:auto;color:#999;font-size:22px;font-weight:400}#mokiToolsPage .tool-back,#mokiSettingsPage .tool-back{background:transparent;color:#111;padding:4px 0;font-size:25px}#mokiSettingsPage .tool-row small{display:block;color:#888;font-size:12px;font-weight:500;margin-top:3px}#mokiSettingsPage .tool-toggle{margin-left:auto;accent-color:#111;width:22px;height:22px}#mokiSettingsPage .tool-note{font-size:12px;color:#777;line-height:1.5;padding:12px 4px}
+</style>
 </head>
 <body>
 <header><strong>Moki</strong><span id="topUser" class="muted"></span><button id="logout" class="hidden">Logout</button></header>
@@ -244,6 +247,47 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 <div id="profileContentTabs"><button class="active" data-profile-view="posts" aria-label="Posts">▦</button><button data-profile-view="history" aria-label="Watch history">▣</button><button data-profile-view="favorites" aria-label="Favorites">♧</button><button data-profile-view="likes" aria-label="Liked videos">♡</button></div>
 <div id="profileContentLabel">Posts</div><div id="myVideos"></div><p id="profileMsg" class="muted"></p><div class="hidden"><span id="myEmail"></span><span id="myPostCount">0</span></div>
 <div class="hidden"><button id="ownVideos">My videos</button><button id="favoriteVideos">★ Favorites</button><button id="watchHistory">◷ History</button><button id="blockedUsers">Blocked users</button></div>
+</section>
+<section id="mokiToolsPage" class="tab hidden">
+<button class="tool-back" id="mokiToolsBack" type="button" aria-label="Back">←</button>
+<h2>Account tools</h2>
+<div class="tool-group"><div class="tool-label">Assets</div><div class="tool-card">
+<button class="tool-row" id="mokiToolWallet"><span class="tool-icon">▱</span>Wallet <span class="tool-arrow">›</span></button>
+</div></div>
+<div class="tool-group"><div class="tool-label">Personal tools</div><div class="tool-card">
+<button class="tool-row" id="mokiToolActivity"><span class="tool-icon">◷</span>Activity center <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiToolOffline"><span class="tool-icon">⇩</span>Offline videos <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiToolQR"><span class="tool-icon">▦</span>Your QR code <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiToolMinis"><span class="tool-icon">⬡</span>Moki Mini Apps <span class="tool-arrow">›</span></button>
+</div></div>
+<div class="tool-group"><div class="tool-label">Creation & business tools</div><div class="tool-card">
+<button class="tool-row" id="mokiToolStudio"><span class="tool-icon">♙</span>Moki Studio <span class="tool-arrow">›</span></button>
+</div></div>
+<div class="tool-group"><div class="tool-label">Account</div><div class="tool-card">
+<button class="tool-row" id="mokiToolSettings"><span class="tool-icon">⚙</span>Settings and privacy <span class="tool-arrow">›</span></button>
+</div></div>
+</section>
+<section id="mokiSettingsPage" class="tab hidden">
+<button class="tool-back" id="mokiSettingsBack" type="button" aria-label="Back">←</button>
+<h2>Settings and privacy</h2>
+<div class="tool-group"><div class="tool-label">Activity</div><div class="tool-card">
+<button class="tool-row" id="mokiSettingManagePosts"><span class="tool-icon">▣</span>Manage posts <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingContent"><span class="tool-icon">▰</span><span>Content preferences<small>Choose what content you prefer</small></span><span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingLive"><span class="tool-icon">▻</span>LIVE <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingNotifications"><span class="tool-icon">♧</span>Notifications <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingWellbeing"><span class="tool-icon">⌛</span>Time and well-being <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingFamily"><span class="tool-icon">♡</span>Family Pairing <span class="tool-arrow">›</span></button>
+</div></div>
+<div class="tool-group"><div class="tool-label">Account</div><div class="tool-card">
+<button class="tool-row" id="mokiSettingAccount"><span class="tool-icon">♙</span>Account <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingSecurity"><span class="tool-icon">⬟</span>Security & permissions <span class="tool-arrow">›</span></button>
+<button class="tool-row" id="mokiSettingShare"><span class="tool-icon">➦</span>Share profile <span class="tool-arrow">›</span></button>
+</div></div>
+<div class="tool-group"><div class="tool-label">Visibility</div><div class="tool-card">
+<label class="tool-row"><span class="tool-icon">▣</span><span>Private account<small>On-device preference only; server-side privacy enforcement is not configured.</small></span><input id="mokiPrivateAccount" class="tool-toggle" type="checkbox"></label>
+<button class="tool-row" id="mokiSettingCloseFriends"><span class="tool-icon">★</span>Close Friends <span class="tool-arrow">›</span></button>
+</div></div>
+<div class="tool-note">Moki displays the available account tools here. Settings marked as device-only do not change server-side account permissions.</div>
 </section>
 <section id="publicProfile" class="tab hidden"><div class="card"><button id="publicProfileBack" class="secondary" type="button">← Back</button><div class="profile-head"><img id="publicAvatar" class="avatar" alt="Profile photo"><div><b id="publicName"></b><div id="publicHandle" class="muted"></div></div></div><p id="publicBio" style="text-align:center"></p><div class="row" style="justify-content:space-around;text-align:center;background:var(--panel2);padding:12px;border-radius:12px;margin-top:14px"><div><b id="publicPostCount">0</b><div class="muted">Posts</div></div><button id="publicFollowersBtn" class="secondary" type="button"><b id="publicFollowerCount">0</b><div class="muted">Followers</div></button><button id="publicFollowingBtn" class="secondary" type="button"><b id="publicFollowingCount">0</b><div class="muted">Following</div></button></div><div class="row"><button id="publicFollow" type="button">Follow</button><button id="publicFriend" class="secondary" type="button">Add Friend</button><button id="publicMessage" class="secondary" type="button">Message</button><button id="publicBlock" class="secondary" type="button">Block</button></div><p id="publicProfileMsg" class="muted" aria-live="polite"></p></div><div id="publicFollowListPanel" class="card hidden"><div class="row" style="justify-content:space-between;align-items:center"><b id="publicFollowListTitle">Followers</b><button id="publicFollowListBack" class="secondary" type="button">← Profile</button></div><div id="publicFollowList" class="muted">Loading…</div></div><div id="publicVideos" class="grid"></div></section>
 </div></div>
@@ -684,8 +728,31 @@ async function loadProfile(){
 $('editToggle').onclick=()=>$('editFields').classList.toggle('hidden');
 $('profileEditIcon').onclick=()=>$('editFields').classList.toggle('hidden');
 $('profileFriendsIcon').onclick=()=>switchTab('friends');
-$('profileMenuIcon').onclick=()=>{if(confirm('Moki အကောင့်မှ Logout ထွက်မလား?'))$('logout').click()};
+$('profileMenuIcon').onclick=()=>switchTab('mokiToolsPage');
 $('profileStudio').onclick=()=>switchTab('upload');
+// Moki account tools navigation
+$('mokiToolsBack').onclick=()=>switchTab('profile');
+$('mokiSettingsBack').onclick=()=>switchTab('mokiToolsPage');
+$('mokiToolWallet').onclick=()=>$('profileWallet').click();
+$('mokiToolActivity').onclick=()=>switchTab('alerts');
+$('mokiToolOffline').onclick=()=>{switchTab('profile');$('watchHistory').click();};
+$('mokiToolQR').onclick=async()=>{const url=location.origin+location.pathname+'#profile';try{if(navigator.share)await navigator.share({title:'Moki profile QR',text:url});else{await navigator.clipboard.writeText(url);alert('Profile link copied. QR display is not available yet.')}}catch(e){if(e.name!=='AbortError')alert('Share မအောင်မြင်ပါ: '+e.message)}};
+$('mokiToolMinis').onclick=()=>alert('Moki Mini Apps ကို နောက်ထပ်အဆင့်တွင် ချိတ်ဆက်ပေးပါမည်။');
+$('mokiToolStudio').onclick=()=>switchTab('upload');
+$('mokiToolSettings').onclick=()=>switchTab('mokiSettingsPage');
+$('mokiSettingManagePosts').onclick=()=>{switchTab('profile');loadMyVideos()};
+$('mokiSettingContent').onclick=()=>alert('Content preferences: Moki feed categories ကို စီမံနိုင်မည့်စနစ်ကို နောက်ထပ်အဆင့်တွင် ချိတ်ဆက်ပါမည်။');
+$('mokiSettingLive').onclick=()=>{switchTab('upload');const panel=$('mokiLivePanel');if(panel)panel.hidden=false;};
+$('mokiSettingNotifications').onclick=()=>switchTab('alerts');
+$('mokiSettingWellbeing').onclick=()=>alert('Time and well-being: Screen-time summary နှင့် daily reminder စနစ်ကို မကြာမီ ထည့်သွင်းပါမည်။');
+$('mokiSettingFamily').onclick=()=>alert('Family Pairing ကို အသုံးပြုရန် မိသားစုအကောင့်ချိတ်ဆက်မှုနှင့် consent စနစ် လိုအပ်ပါသည်။');
+$('mokiSettingAccount').onclick=()=>{switchTab('profile');$('editFields').classList.remove('hidden')};
+$('mokiSettingSecurity').onclick=()=>{switchTab('profile');alert('Security: Google sign-in, account session နှင့် Blocked users ကို Profile မှ စီမံနိုင်ပါသည်။')};
+$('mokiSettingShare').onclick=()=>$('profileShare').click();
+$('mokiSettingCloseFriends').onclick=()=>alert('Close Friends စာရင်းကို server-side သီးသန့်ခွင့်ပြုချက်နှင့်အတူ နောက်ထပ်အဆင့်တွင် ထည့်သွင်းပါမည်။');
+try{$('mokiPrivateAccount').checked=localStorage.getItem('moki-private-account-device')==='1'}catch(e){}
+$('mokiPrivateAccount').onchange=()=>{try{localStorage.setItem('moki-private-account-device',$('mokiPrivateAccount').checked?'1':'0')}catch(e){}alert('ဤရွေးချယ်မှုကို ဒီဖုန်းတွင်သာ သိမ်းထားသည်။ Public profile ကို server ပေါ်တွင် မပိတ်သေးပါ။')};
+
 $('profileWallet').onclick=()=>alert('သင့် Wallet လက်ကျန်: '+($('coins').textContent||'0')+' Coins');
 $('profileShare').onclick=async()=>{const url=location.origin+location.pathname+'#profile';try{if(navigator.share)await navigator.share({title:'Moki Profile',url});else{await navigator.clipboard.writeText(url);alert('Profile link copied')}}catch(e){if(e.name!=='AbortError')alert('Share မအောင်မြင်ပါ: '+e.message)}};
 document.querySelectorAll('[data-profile-view]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-profile-view]').forEach(x=>x.classList.toggle('active',x===b));const view=b.dataset.profileView;$('profileContentLabel').textContent=({posts:'Posts',history:'Watch history',favorites:'Favorites',likes:'Liked videos'})[view];if(view==='posts')loadMyVideos();else if(view==='history')$('watchHistory').click();else if(view==='favorites')$('favoriteVideos').click();else loadMokiLikedVideos()});
@@ -919,7 +986,7 @@ window.addEventListener('online',updateMokiInboxConnection);
 window.addEventListener('offline',updateMokiInboxConnection);
 
 function switchTab(name,updateUrl=true,load=true){
- const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop'];
+ const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage'];
  if(!allowed.includes(name))name='feed';
  document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));
  $(name).classList.remove('hidden');
