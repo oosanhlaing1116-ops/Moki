@@ -46,16 +46,52 @@ const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXB
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
 let mokiNetworkStatusTimer=null,mokiReconnectRefreshTimer=null;
-const mokiRealtimeIssues=new Map();
+const mokiRealtimeIssues=new Map(),mokiRealtimeRetryTimers=new Map(),mokiRealtimeRetryCounts=new Map(),mokiRealtimeRetryExhausted=new Set();
+function restartMokiRealtimeChannel(uid,label){
+ if(user?.id!==uid||!navigator.onLine||!authReady||profile?.account_status==='suspended')return;
+ switch(label){
+  case 'Account':subscribeMokiAccountStatus(uid);break;
+  case 'Feed':subscribeMokiFeed(uid);break;
+  case 'Engagement':subscribeMokiEngagement(uid);break;
+  case 'Follows':subscribeMokiFollows(uid);break;
+  case 'Friends':subscribeMokiFriends(uid);break;
+  case 'Notifications':subscribeMokiNotifications(uid);break;
+  case 'Chat':subscribeMokiChat(uid);break;
+  case 'Calls':subscribeMokiCalls(uid);break;
+  case 'Presence':subscribeMokiPresence(uid);break;
+ }
+}
+function scheduleMokiRealtimeRetry(uid,label){
+ if(mokiRealtimeRetryTimers.has(label)||mokiRealtimeRetryExhausted.has(label))return;
+ const attempt=mokiRealtimeRetryCounts.get(label)||0;
+ if(attempt>=3){mokiRealtimeRetryExhausted.add(label);return}
+ const delay=[2500,6000,12000][attempt];
+ const timer=setTimeout(()=>{
+  mokiRealtimeRetryTimers.delete(label);
+  if(user?.id!==uid||!navigator.onLine||!authReady||profile?.account_status==='suspended')return;
+  mokiRealtimeRetryCounts.set(label,attempt+1);
+  restartMokiRealtimeChannel(uid,label);
+ },delay);
+ mokiRealtimeRetryTimers.set(label,timer);
+}
+function resetMokiRealtimeRetries(){
+ for(const timer of mokiRealtimeRetryTimers.values())clearTimeout(timer);
+ mokiRealtimeRetryTimers.clear();mokiRealtimeRetryCounts.clear();mokiRealtimeRetryExhausted.clear();
+}
 function updateMokiRealtimeStatus(uid,label,status){
  if(!uid||user?.id!==uid)return;
- if(status==='SUBSCRIBED')mokiRealtimeIssues.delete(label);
- else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')mokiRealtimeIssues.set(label,status);
- else return; // Ignore CLOSED: channels are intentionally removed during logout/rebuild.
+ if(status==='SUBSCRIBED'){
+  mokiRealtimeIssues.delete(label);
+  const timer=mokiRealtimeRetryTimers.get(label);if(timer)clearTimeout(timer);
+  mokiRealtimeRetryTimers.delete(label);mokiRealtimeRetryCounts.delete(label);mokiRealtimeRetryExhausted.delete(label);
+ }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+  mokiRealtimeIssues.set(label,status);scheduleMokiRealtimeRetry(uid,label);
+ }else return; // Ignore CLOSED: channels are intentionally removed during logout/rebuild.
  const bar=$('mokiRealtimeStatus');if(!bar)return;
  if(mokiRealtimeIssues.size){
   const names=[...mokiRealtimeIssues.keys()].slice(0,3).join('၊ ');
-  bar.textContent='Realtime ချိတ်ဆက်မှု ပြဿနာရှိနေသည် ('+mokiRealtimeIssues.size+'): '+names+' · ပြန်လည်ချိတ်ဆက်ရန် ကြိုးစားနေသည်';
+  const exhausted=[...mokiRealtimeRetryExhausted].filter(x=>mokiRealtimeIssues.has(x));
+  bar.textContent='Realtime ချိတ်ဆက်မှု ပြဿနာရှိနေသည် ('+mokiRealtimeIssues.size+'): '+names+(exhausted.length?' · အလိုအလျောက်ပြန်ချိတ်ဆက်မှု အကြိမ်ကန့်သတ်ချက် ပြည့်သွားပါပြီ':' · အလိုအလျောက် ပြန်ချိတ်ဆက်နေသည်');
   bar.hidden=false;
  }else{
   bar.hidden=true;bar.textContent='';
@@ -101,6 +137,7 @@ function updateMokiNetworkStatus(isOnline,restored=false){
 }
 window.addEventListener('offline',()=>updateMokiNetworkStatus(false));
 window.addEventListener('online',()=>{
+ resetMokiRealtimeRetries();
  updateMokiNetworkStatus(true,true);
  clearTimeout(mokiReconnectRefreshTimer);
  mokiReconnectRefreshTimer=setTimeout(()=>{void refreshMokiAfterReconnect()},900);
@@ -248,7 +285,7 @@ async function start(u){
   if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
-  user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;mokiRealtimeIssues.clear();$('mokiRealtimeStatus').hidden=true;$('mokiRealtimeStatus').textContent='';
+  user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;resetMokiRealtimeRetries();mokiRealtimeIssues.clear();$('mokiRealtimeStatus').hidden=true;$('mokiRealtimeStatus').textContent='';
   $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
   return;
@@ -267,7 +304,7 @@ async function start(u){
  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
- mokiRealtimeIssues.clear();$('mokiRealtimeStatus').hidden=true;$('mokiRealtimeStatus').textContent='';
+ resetMokiRealtimeRetries();mokiRealtimeIssues.clear();$('mokiRealtimeStatus').hidden=true;$('mokiRealtimeStatus').textContent='';
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
