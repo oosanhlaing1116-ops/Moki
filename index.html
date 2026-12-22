@@ -4453,6 +4453,40 @@ adminButton.onclick=async()=>{
  }
  grid.append(eligibilityBox);
  await loadEligibilityReport();
+ const ledgerAuditBox=document.createElement('section');ledgerAuditBox.className='card';ledgerAuditBox.style.gridColumn='1 / -1';
+ const ledgerAuditTitle=document.createElement('h3');ledgerAuditTitle.textContent='Money Ledger Reconciliation · Read-only';ledgerAuditBox.append(ledgerAuditTitle);
+ const ledgerAuditIntro=document.createElement('p');ledgerAuditIntro.textContent='Audits posted double-entry balances, paid-coin wallet stored value, paid gift earnings and credited purchase links. It does not edit balances, issue refunds or initiate payments.';ledgerAuditBox.append(ledgerAuditIntro);
+ const ledgerAuditStatus=document.createElement('p');ledgerAuditStatus.textContent='Loading ledger reconciliation…';ledgerAuditBox.append(ledgerAuditStatus);
+ const ledgerAuditMetrics=document.createElement('div');ledgerAuditMetrics.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px';ledgerAuditBox.append(ledgerAuditMetrics);
+ const ledgerAuditRows=document.createElement('div');ledgerAuditRows.style.cssText='display:grid;gap:8px;margin-top:12px';ledgerAuditBox.append(ledgerAuditRows);
+ async function loadMoneyLedgerReconciliation(){
+  ledgerAuditStatus.textContent='Checking posted money transactions…';ledgerAuditMetrics.replaceChildren();ledgerAuditRows.replaceChildren();
+  try{
+   const {data:report,error:reportError}=await client.rpc('moki_admin_get_money_ledger_reconciliation',{p_limit:100});
+   if(reportError)throw reportError;if(user?.id!==uid)return;
+   const summary=report?.summary||{};
+   ledgerAuditStatus.textContent='Generated: '+(report?.generated_at?new Date(report.generated_at).toLocaleString():'Unknown')+' · '+(summary.issue_count??0)+' issue(s) found.';
+   [['Posted transactions',summary.posted_transactions],['Paid-coin wallets',summary.paid_coin_wallets],['Purchase intents',summary.paid_coin_purchase_intents],['Paid LIVE gifts',summary.paid_live_gifts],['Total issues',summary.issue_count],['High severity',summary.high_severity_count]].forEach(([label,value])=>{
+    const tile=document.createElement('div');tile.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px';
+    const small=document.createElement('small');small.textContent=label;small.style.cssText='display:block;color:#666';
+    const strong=document.createElement('strong');strong.textContent=String(value??0);strong.style.cssText='display:block;font-size:20px;margin-top:4px';
+    tile.append(small,strong);ledgerAuditMetrics.append(tile);
+   });
+   const labels={posted_transaction_unbalanced:'Posted transaction is not balanced',paid_coin_wallet_cost_basis_mismatch:'Paid-coin wallet value differs from customer ledger',paid_gift_amount_mismatch:'Paid gift gross, fee or creator earnings mismatch',credited_purchase_missing_or_mismatched_transaction:'Credited purchase is missing its matching posted transaction',paid_live_gift_transaction_missing_event:'Paid LIVE gift transaction has no matching gift event'};
+   const issues=Array.isArray(report?.issues)?report.issues:[];
+   if(!issues.length){const empty=document.createElement('p');empty.textContent='No reconciliation issues detected in the checks currently covered.';ledgerAuditRows.append(empty)}
+   issues.forEach(item=>{
+    const row=document.createElement('div');row.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px;min-width:0';
+    const heading=document.createElement('strong');heading.textContent=(item.severity||'review').toUpperCase()+' · '+(labels[item.issue_code]||item.issue_code);row.append(heading);
+    const meta=document.createElement('p');meta.style.cssText='font-size:12px;color:#666;margin:6px 0';meta.textContent=(item.transaction_id?'Transaction '+String(item.transaction_id).slice(0,8)+'… · ':'')+(item.user_id?'User '+String(item.user_id).slice(0,8)+'…':'');row.append(meta);
+    const detail=document.createElement('pre');detail.style.cssText='font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0';detail.textContent=JSON.stringify(item.details||{},null,2);row.append(detail);
+    ledgerAuditRows.append(row);
+   });
+  }catch(reportError){if(user?.id===uid)ledgerAuditStatus.textContent='Ledger reconciliation unavailable: '+(reportError.message||'Unknown error')}
+ }
+ const refreshLedgerAudit=document.createElement('button');refreshLedgerAudit.type='button';refreshLedgerAudit.className='secondary';refreshLedgerAudit.textContent='Refresh ledger reconciliation';refreshLedgerAudit.style.marginTop='10px';refreshLedgerAudit.onclick=()=>void loadMoneyLedgerReconciliation();ledgerAuditBox.append(refreshLedgerAudit);
+ grid.append(ledgerAuditBox);
+ await loadMoneyLedgerReconciliation();
  const card=(title,lines)=>{
   const box=document.createElement('section');box.className='card';box.style.gridColumn='1 / -1';
   const h=document.createElement('h3');h.textContent=title;box.append(h);
