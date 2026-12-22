@@ -1123,7 +1123,7 @@ function switchTab(name,updateUrl=true,load=true){
  clearMokiOfflinePage();clearMokiStudio();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
  if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage')void loadMokiStudio();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
- if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
+ if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveViewerStreamId)void mokiLiveLeave();if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
  if(name==='alerts'){loadNotifications();refreshMokiNotificationPermission();}
@@ -1502,8 +1502,10 @@ function mokiStopLiveProcessedStream(){
  mokiLiveHostStream=null
 }
 async function mokiLiveStartHost(){
+ if(mokiLiveStreamId||mokiLiveViewerStreamId||$('mokiStartLive').disabled)return;
  if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return mokiLiveStatus('ဒီ Browser မှာ LIVE မရနိုင်ပါ။');
+ $('mokiStartLive').disabled=true;
  try{
   if(!mokiCameraStream)await startMokiCamera();
   if(!mokiCameraStream)return;
@@ -1525,9 +1527,9 @@ async function mokiLiveStartHost(){
   mokiLiveStreamId=null;mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
   $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;$('mokiLiveViewerCount').textContent='Viewers: 0';stopMokiCamera();
   mokiLiveStatus('LIVE စတင်မရပါ: '+e.message)
- }
+ }finally{$('mokiStartLive').disabled=false}
 }
-function mokiLiveChatLine(label,message){const line=document.createElement('p');line.textContent=label+': '+message;$('mokiLiveChatLog').append(line);$('mokiLiveChatLog').scrollTop=$('mokiLiveChatLog').scrollHeight}
+function mokiLiveChatLine(label,message){const line=document.createElement('p');line.textContent=label+': '+message;$('mokiLiveChatLog').append(line);while($('mokiLiveChatLog').children.length>200)$('mokiLiveChatLog').firstElementChild.remove();$('mokiLiveChatLog').scrollTop=$('mokiLiveChatLog').scrollHeight}
 async function mokiLiveHostSignal(row){
  if(!row||row.stream_id!==mokiLiveStreamId||!mokiLiveHostStream)return;
  const viewer=row.sender_id;
@@ -1569,10 +1571,10 @@ async function mokiLiveStopHost(){
  $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
 }
 async function mokiLiveLoadList(){
- const box=$('mokiLiveList');box.querySelectorAll('.moki-live-item').forEach(x=>x.remove());
+ const box=$('mokiLiveList');box.querySelectorAll('.moki-live-item,.moki-live-list-message').forEach(x=>x.remove());
  const {data,error}=await client.from('moki_live_streams').select('id,host_id,title,created_at').eq('status','live').order('created_at',{ascending:false}).limit(30);
- if(error){box.insertAdjacentHTML('beforeend','<p>'+esc(error.message)+'</p>');return}
- if(!data?.length){box.insertAdjacentHTML('beforeend','<p>လက်ရှိ LIVE မရှိသေးပါ။</p>');return}
+ if(error){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">'+esc(error.message)+'</p>');return}
+ if(!data?.length){box.insertAdjacentHTML('beforeend','<p class="moki-live-list-message">လက်ရှိ LIVE မရှိသေးပါ။</p>');return}
  for(const item of data){
   if(item.host_id===user.id)continue;
   const row=document.createElement('div');row.className='moki-live-item';
@@ -1582,6 +1584,7 @@ async function mokiLiveLoadList(){
  }
 }
 async function mokiLiveJoin(item){
+ if(mokiLiveStreamId||$('mokiStartLive').disabled)return;
  if(!user||!navigator.onLine)return mokiLiveStatus('Internet ချိတ်ဆက်ပါ။');
  if(mokiLiveViewerPc)await mokiLiveLeave();
  try{
@@ -1601,6 +1604,7 @@ async function mokiLiveJoin(item){
 async function mokiLiveViewerSignal(row){
  if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId)return;
  try{
+  if(row.signal_type==='leave'){await mokiLiveLeave(false);mokiLiveStatus('Host က LIVE ပြီးဆုံးလိုက်ပါပြီ။');return}
   if(row.signal_type==='comment'||row.signal_type==='reaction'){mokiLiveChatLine('LIVE',String(row.payload?.message||'').slice(0,300));return}
   const pc=mokiLiveViewerPc;if(!pc)return;
   if(row.signal_type==='offer'){
@@ -1615,11 +1619,11 @@ async function mokiLiveViewerSignal(row){
   }
  }catch(e){mokiLiveStatus('LIVE ချိတ်ဆက်မှု အမှား: '+e.message)}
 }
-async function mokiLiveLeave(){
+async function mokiLiveLeave(notify=true){
  const oldStream=mokiLiveViewerStreamId,oldHost=mokiLiveViewerId;
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  if(mokiLiveViewerPc)mokiLiveViewerPc.close();mokiLiveViewerPc=null;
- if(oldStream&&oldHost&&user)void mokiLiveSend(oldStream,oldHost,'leave',{}).catch(()=>{});
+ if(notify&&oldStream&&oldHost&&user)void mokiLiveSend(oldStream,oldHost,'leave',{}).catch(()=>{});
  mokiLiveViewerId=null;mokiLiveViewerStreamId=null;mokiLiveIceQueues.delete('viewer');
  $('mokiLiveViewerVideo').pause();$('mokiLiveViewerVideo').srcObject=null;$('mokiLiveViewerVideo').hidden=true;$('mokiLeaveLive').hidden=true;
  mokiLiveStatus('LIVE မှ ထွက်ပြီးပါပြီ။');
@@ -1636,7 +1640,7 @@ $('mokiStopLive').onclick=()=>void mokiLiveStopHost();
 $('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
 $('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
 $('mokiLiveChatForm').onsubmit=async e=>{
- e.preventDefault();const message=$('mokiLiveChatInput').value.trim();if(!message)return;
+ e.preventDefault();const message=$('mokiLiveChatInput').value.trim().slice(0,300);if(!message||(!mokiLiveStreamId&&!mokiLiveViewerStreamId))return;
  try{
   if(mokiLiveStreamId){for(const id of mokiLiveHostPeers.keys())await mokiLiveSend(mokiLiveStreamId,id,'comment',{message});mokiLiveChatLine('You',message)}
   else if(mokiLiveViewerStreamId&&mokiLiveViewerId){await mokiLiveSend(mokiLiveViewerStreamId,mokiLiveViewerId,'comment',{message});mokiLiveChatLine('You',message)}
