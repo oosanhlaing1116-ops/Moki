@@ -674,7 +674,7 @@ function subscribeMokiAccountStatus(uid){
  channel.subscribe(status=>{updateMokiRealtimeStatus(uid,'Account',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki account status realtime:',status)});
 }
 async function start(u){
- if(!u||user?.id!==u.id){clearMokiStudio();clearMokiOfflinePage();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';}
+ if(!u||user?.id!==u.id){clearMokiStudio();clearMokiOfflinePage();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';}
  $('sessionLoading').classList.add('hidden');
  if(!u){
   stopMokiAccountStatus();
@@ -811,7 +811,8 @@ $('mokiSettingSecurity').onclick=()=>switchTab('mokiSecurityPage');
 $('mokiSecurityBack').onclick=()=>switchTab('mokiSettingsPage');
 $('mokiSecurityBlocked').onclick=()=>{switchTab('profile');$('blockedUsers').click()};
 $('mokiSecurityPrivacy').onclick=()=>switchTab('mokiSettingsPage');
-async function loadMokiSecurity(){const uid=user?.id;if(!uid)return;$('mokiSecurityEmail').textContent='Email: '+(user.email||'Not available');$('mokiSecurityVerified').textContent='Email verification: '+(user.email_confirmed_at?'Verified':'Not verified');$('mokiSecurityProvider').textContent='Sign-in provider: '+(user.app_metadata?.provider||'Unknown');$('mokiSecurityPush').textContent='Notifications: '+('Notification' in window?Notification.permission:'Not supported');for(const [name,id] of [['camera','mokiSecurityCamera'],['microphone','mokiSecurityMic']]){let state='Check device settings';try{state=(await navigator.permissions.query({name})).state}catch{}if(user?.id!==uid)return;$(id).textContent=name+': '+state}}
+function clearMokiSecurity(){for(const id of ['mokiSecurityEmail','mokiSecurityVerified','mokiSecurityProvider','mokiSecurityPush','mokiSecurityCamera','mokiSecurityMic','mokiSecurityStatus'])$(id).textContent='';$('mokiSecurityPage').dataset.request=String(Number($('mokiSecurityPage').dataset.request||0)+1)}
+async function loadMokiSecurity(){const uid=user?.id;if(!uid)return;clearMokiSecurity();const request=$('mokiSecurityPage').dataset.request;$('mokiSecurityEmail').textContent='Email: '+(user.email||'Not available');$('mokiSecurityVerified').textContent='Email verification: '+(user.email_confirmed_at?'Verified':'Not verified');$('mokiSecurityProvider').textContent='Sign-in provider: '+(user.app_metadata?.provider||'Unknown');$('mokiSecurityPush').textContent='Notifications: '+('Notification' in window?Notification.permission:'Not supported');for(const [name,id] of [['camera','mokiSecurityCamera'],['microphone','mokiSecurityMic']]){let state='Check device settings';try{state=(await navigator.permissions.query({name})).state}catch{}if(user?.id!==uid||$('mokiSecurityPage').dataset.request!==request)return;$(id).textContent=name+': '+state}}
 $('mokiSecurityRefresh').onclick=()=>void loadMokiSecurity();
 $('mokiSecurityLogoutOthers').onclick=async()=>{const uid=user?.id;if(!uid||!confirm('အခြားစက်များရှိ session များကို sign out လုပ်မည်။ ဒီစက်တွင် ဆက်လက် login ဝင်ထားမည်။'))return;const b=$('mokiSecurityLogoutOthers');b.disabled=true;try{const {error}=await client.auth.signOut({scope:'others'});if(error)throw error;if(user?.id===uid)$('mokiSecurityStatus').textContent='Other refresh sessions revoked. Existing access tokens may remain valid until expiry.'}catch(e){if(user?.id===uid)$('mokiSecurityStatus').textContent='Sign out failed: '+e.message}finally{b.disabled=false}};
 $('mokiSettingShare').onclick=()=>$('profileShare').click();
@@ -1119,7 +1120,7 @@ function switchTab(name,updateUrl=true,load=true){
  $(name).classList.remove('hidden');
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
- clearMokiOfflinePage();clearMokiStudio();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
+ clearMokiOfflinePage();clearMokiStudio();clearMokiSecurity();$('mokiMiniNotes').value='';$('mokiMiniNotesStatus').textContent='';
  if(!user||!load)return;
  if(name==='mokiOfflinePage')void loadMokiOfflinePage();if(name==='mokiMiniAppsPage')loadMokiMiniNotes();if(name==='mokiStudioPage')void loadMokiStudio();if(name==='mokiWellbeingPage')renderMokiWellbeing();if(name==='mokiSecurityPage'){$('mokiSecurityStatus').textContent='';void loadMokiSecurity()}
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload'){if(mokiLiveStreamId)void mokiLiveStopHost();else stopMokiCamera()}if(name==='feed')loadFeed();
