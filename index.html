@@ -558,7 +558,7 @@ async function loadNotifications(){
    action.className='secondary';
    action.style.marginTop='6px';
    action.textContent='Mark as read';
-   action.addEventListener('click',()=>markMokiNotificationRead(row.id));
+   action.addEventListener('click',event=>{event.stopPropagation();void markMokiNotificationRead(row.id)});
    item.append(action);
   }
   list.append(item);
