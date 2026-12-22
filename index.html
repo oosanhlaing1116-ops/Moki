@@ -152,7 +152,7 @@ async function start(u){
   return;
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
- if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
+ if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
  user=u;startingUserId=u.id;authReady=false;
