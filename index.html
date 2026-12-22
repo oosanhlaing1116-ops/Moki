@@ -610,7 +610,7 @@ async function loadMessages(){
  }
  const byMessage=new Map();
  for(const reaction of reactionRows){if(!byMessage.has(reaction.message_id))byMessage.set(reaction.message_id,[]);byMessage.get(reaction.message_id).push(reaction)}
- const emojis=['❤️','😂','😮','😢','👍'];
+ const emojis=['❤️','😂','😮','😢','👍','🔥','🥰','🙏'];
  const html=rows.map(m=>{
   const reactions=byMessage.get(m.id)||[];
   const grouped=emojis.map(emoji=>{const matching=reactions.filter(x=>x.emoji===emoji);return matching.length?'<button type="button" class="secondary moki-reaction'+(matching.some(x=>x.user_id===uid)?' selected':'')+'" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" style="padding:3px 7px;margin:4px 3px 0 0;font-size:12px">'+emoji+' '+matching.length+'</button>':''}).join('');
@@ -674,7 +674,7 @@ $('chatMessages').addEventListener('click',async event=>{
   const reactionButton=event.target.closest('.moki-add-reaction,.moki-reaction');
  if(reactionButton&&!reactionButton.disabled){
   const messageId=reactionButton.dataset.messageId,emoji=reactionButton.dataset.emoji,uid=user?.id;
-  if(!uid||!messageId||!['❤️','😂','😮','😢','👍'].includes(emoji))return;
+  if(!uid||!messageId||!['❤️','😂','😮','😢','👍','🔥','🥰','🙏'].includes(emoji))return;
   reactionButton.disabled=true;
   try{
    const existing=await client.from('moki_message_reactions').select('emoji').eq('message_id',messageId).eq('user_id',uid).maybeSingle();
