@@ -209,6 +209,9 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <button type="button" data-filter="none" class="active">Original</button><button type="button" data-filter="mono">Mono</button><button type="button" data-filter="warm">Warm</button><button type="button" data-filter="cool">Cool</button><button type="button" data-filter="vivid">Vivid</button><button type="button" data-filter="fade">Fade</button>
   </div>
   <div id="cameraEffectChoices"><button type="button" data-effect="none" class="active">Normal</button><button type="button" data-effect="soft">Soft</button><button type="button" data-effect="vintage">Vintage</button><button type="button" data-effect="dramatic">Dramatic</button><button type="button" data-effect="glow">Glow</button><button type="button" data-effect="bright">Bright</button><button type="button" data-effect="softskin">Soft Look</button></div>
+  <label class="moki-beauty-control" for="mokiBeautyLevel">Beauty level (basic): <output id="mokiBeautyValue">30%</output></label>
+  <input id="mokiBeautyLevel" type="range" min="0" max="100" value="30" step="5" style="width:100%">
+  <small>အလင်း၊ Contrast နဲ့ Softening ကို ချိန်ညှိပေးသည်။ AI Face Retouch မဟုတ်ပါ။</small>
  </div>
  <div id="cameraSoundPanel" hidden><b>My Sound Library</b><button id="cameraChooseSound" type="button">Choose audio file</button><button id="cameraSaveSound" type="button" disabled>Save to My Sounds</button><span id="cameraSoundName">No sound selected</span><label for="cameraSoundVolume">Sound volume</label><input id="cameraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.75"><button id="cameraSoundPreview" type="button">Preview</button><button id="cameraClearSound" type="button">Remove</button><button id="cameraSoundClose" type="button">Done</button><div id="cameraSoundLibrary"><small>ကိုယ်ပိုင် Sound များ</small><p>Loading…</p></div></div>
  <input id="cameraSoundInput" type="file" accept="audio/*" hidden>
@@ -1126,10 +1129,15 @@ window.retryMokiPostMedia=async(id,existingMedia=null)=>{
  }
 };
 
-let mokiCameraStream=null,mokiCameraRecorder=null,mokiCameraChunks=[],mokiCameraBlob=null,mokiCameraKind=null,mokiCameraDuration=15,mokiCameraFacing='environment',mokiCameraTimer=null,mokiCameraPreviewUrl=null,mokiCameraSoundFile=null,mokiCameraSoundUrl=null,mokiCameraFilter='none',mokiCameraEffect='none',mokiCameraAudioContext=null,mokiCameraSoundElement=null,mokiCameraDrawFrame=0,mokiCameraRemainingMs=0,mokiCameraRunStartedAt=0;
+let mokiCameraStream=null,mokiCameraRecorder=null,mokiCameraChunks=[],mokiCameraBlob=null,mokiCameraKind=null,mokiCameraDuration=15,mokiCameraFacing='environment',mokiCameraTimer=null,mokiCameraPreviewUrl=null,mokiCameraSoundFile=null,mokiCameraSoundUrl=null,mokiCameraFilter='none',mokiCameraEffect='none',mokiCameraAudioContext=null,mokiCameraSoundElement=null,mokiCameraDrawFrame=0,mokiCameraRemainingMs=0,mokiCameraRunStartedAt=0,mokiCameraBeauty=30,mokiTurnConfigCache=null,mokiTurnConfigFetchedAt=0;
 const MOKI_CAMERA_FILTERS={none:'none',mono:'grayscale(1)',warm:'sepia(.28) saturate(1.3)',cool:'hue-rotate(18deg) saturate(.9)',vivid:'saturate(1.7) contrast(1.08)',fade:'contrast(.82) brightness(1.08) saturate(.75)'};
 const MOKI_CAMERA_EFFECTS={none:'none',soft:'brightness(1.08) saturate(.9)',vintage:'sepia(.35) contrast(.9)',dramatic:'contrast(1.35) saturate(1.2)',glow:'brightness(1.12) saturate(1.2)',bright:'brightness(1.2) contrast(.95)',softskin:'brightness(1.05) saturate(.88) contrast(.92)'};
-function mokiCameraCanvasFilter(){return [MOKI_CAMERA_FILTERS[mokiCameraFilter],MOKI_CAMERA_EFFECTS[mokiCameraEffect]].filter(x=>x&&x!=='none').join(' ')||'none'}
+function mokiCameraCanvasFilter(){
+ const beauty=Math.max(0,Math.min(100,mokiCameraBeauty))/100;
+ return [MOKI_CAMERA_FILTERS[mokiCameraFilter],MOKI_CAMERA_EFFECTS[mokiCameraEffect],
+  'brightness('+(1+beauty*.10)+')','contrast('+(1-beauty*.07)+')','saturate('+(1-beauty*.04)+')',
+  beauty>0?'blur('+(beauty*.45)+'px)':''].filter(x=>x&&x!=='none').join(' ')||'none'
+}
 function applyMokiCameraLook(){
  const live=$('cameraLive');live.style.filter=mokiCameraCanvasFilter();
  document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter===mokiCameraFilter));
@@ -1218,6 +1226,7 @@ $('cameraTimer').onclick=()=>{const enabled=$('cameraTimer').dataset.enabled!=='
 $('cameraLayout').onclick=()=>{$('cameraStage').classList.toggle('camera-grid');$('cameraStatus').textContent='Grid ကို '+($('cameraStage').classList.contains('camera-grid')?'ဖွင့်ထားသည်။':'ပိတ်ထားသည်။')};
 $('cameraEffects').onclick=()=>{$('cameraEffectPanel').hidden=!$('cameraEffectPanel').hidden;$('cameraSoundPanel').hidden=true};
 $('cameraEffectsClose').onclick=()=>$('cameraEffectPanel').hidden=true;
+$('mokiBeautyLevel').oninput=()=>{mokiCameraBeauty=Number($('mokiBeautyLevel').value);$('mokiBeautyValue').textContent=mokiCameraBeauty+'%';applyMokiCameraLook();if(mokiCameraKind==='photo')$('cameraPhotoPreview').style.filter=mokiCameraCanvasFilter()};
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{mokiCameraFilter=b.dataset.filter;applyMokiCameraLook();if(mokiCameraKind==='photo')$('cameraPhotoPreview').style.filter=mokiCameraCanvasFilter()});
 document.querySelectorAll('[data-effect]').forEach(b=>b.onclick=()=>{mokiCameraEffect=b.dataset.effect;applyMokiCameraLook();if(mokiCameraKind==='photo')$('cameraPhotoPreview').style.filter=mokiCameraCanvasFilter()});
 $('cameraMore').onclick=()=>{$('cameraEffectPanel').hidden=false;$('cameraStatus').textContent='Filter နှင့် Effect ရွေးချယ်ပါ။'};
@@ -1268,7 +1277,18 @@ async function mokiLiveSend(streamId,recipientId,type,payload=null){
  const {error}=await client.from('moki_live_signals').insert({stream_id:streamId,sender_id:user.id,recipient_id:recipientId,signal_type:type,payload});
  if(error)throw error;
 }
-function mokiLivePeerConfig(){return {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]}}
+async function mokiLivePeerConfig(){
+ if(mokiTurnConfigCache&&Date.now()-mokiTurnConfigFetchedAt<50*60*1000)return mokiTurnConfigCache;
+ const fallback={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+ try{
+  const {data,error}=await client.functions.invoke('moki-turn-credentials',{body:{}});
+  if(error)throw error;
+  if(!Array.isArray(data?.iceServers)||!data.iceServers.length)throw Error('TURN configuration မရပါ။');
+  mokiTurnConfigCache={iceServers:data.iceServers};mokiTurnConfigFetchedAt=Date.now();
+  if(!data.turnConfigured)mokiLiveStatus('STUN ဖြင့် ချိတ်ဆက်မည်။ TURN Server Secret မသတ်မှတ်ရသေးပါ။');
+  return mokiTurnConfigCache;
+ }catch(e){console.warn('Moki TURN credentials unavailable; using STUN fallback:',e);return fallback}
+}
 async function mokiLiveStartHost(){
  if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return mokiLiveStatus('ဒီ Browser မှာ LIVE မရနိုင်ပါ။');
@@ -1307,7 +1327,7 @@ async function mokiLiveHostSignal(row){
   }
   if(row.signal_type==='join'){
    if(mokiLiveHostPeers.has(viewer))return;
-   const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
+   const pc=new RTCPeerConnection(await mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
    mokiLiveHostStream.getTracks().forEach(t=>pc.addTrack(t,mokiLiveHostStream));
    pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(console.warn)};
    pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size}};
@@ -1354,7 +1374,7 @@ async function mokiLiveJoin(item){
  if(mokiLiveViewerPc)await mokiLiveLeave();
  try{
   mokiLiveViewerId=item.host_id;mokiLiveViewerStreamId=item.id;
-  const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveViewerPc=pc;
+  const pc=new RTCPeerConnection(await mokiLivePeerConfig());mokiLiveViewerPc=pc;
   mokiLiveIceQueues.set('viewer',[]);
   pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};pc.onconnectionstatechange=()=>{if(mokiLiveViewerPc===pc&&['failed','closed'].includes(pc.connectionState))void mokiLiveLeave()};
   pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(console.warn)};
