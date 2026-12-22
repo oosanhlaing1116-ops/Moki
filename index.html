@@ -608,9 +608,11 @@ async function loadMessages(){
   const reactions=byMessage.get(m.id)||[];
   const grouped=emojis.map(emoji=>{const matching=reactions.filter(x=>x.emoji===emoji);return matching.length?'<button type="button" class="secondary moki-reaction'+(matching.some(x=>x.user_id===uid)?' selected':'')+'" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" style="padding:3px 7px;margin:4px 3px 0 0;font-size:12px">'+emoji+' '+matching.length+'</button>':''}).join('');
   const picker='<div class="moki-reaction-picker" style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px">'+emojis.map(emoji=>'<button type="button" class="secondary moki-add-reaction" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'" style="padding:2px 5px;font-size:12px">'+emoji+'</button>').join('')+'</div>';
-  const parent=m.reply_to?replyMap.get(m.reply_to):null;
+  const isForwarded=m.content.startsWith('↗ Forwarded message\n');
+   const displayContent=isForwarded?m.content.slice('↗ Forwarded message\n'.length):m.content;
+   const parent=m.reply_to?replyMap.get(m.reply_to):null;
    const quoted=parent?'<div class="moki-reply-quote" style="padding:5px 8px;margin:0 0 6px;border-left:3px solid #888;background:rgba(127,127,127,.12);border-radius:5px;font-size:12px">↪ '+esc(parent.sender_id===uid?'You':'Reply')+': '+esc(parent.content.slice(0,180))+'</div>':(m.reply_to?'<div class="moki-reply-quote" style="font-size:12px;opacity:.75;margin-bottom:5px">↪ Replied to an earlier message</div>':'');
-   return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+quoted+esc(m.content)+'<div><small>'+time(m.created_at)+(m.edited_at?' · Edited':'')+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div><div class="moki-reactions">'+grouped+'</div>'+picker+'<button type="button" class="secondary moki-reply-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">↩ Reply</button>'+(m.sender_id===uid?'<button type="button" class="secondary moki-edit-message" data-message-id="'+esc(m.id)+'" data-content="'+esc(m.content).replace(/"/g,'&quot;')+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Edit</button><button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>';
+   return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+(isForwarded?'<div style="font-size:11px;opacity:.75;margin-bottom:4px">↗ Forwarded</div>':'')+quoted+esc(displayContent)+'<div><small>'+time(m.created_at)+(m.edited_at?' · Edited':'')+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div><div class="moki-reactions">'+grouped+'</div>'+picker+'<button type="button" class="secondary moki-reply-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">↩ Reply</button><button type="button" class="secondary moki-forward-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">↗ Forward</button>'+(m.sender_id===uid?'<button type="button" class="secondary moki-edit-message" data-message-id="'+esc(m.id)+'" data-content="'+esc(m.content).replace(/"/g,'&quot;')+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Edit</button><button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>';
  }).join('')||'<small>Start a conversation</small>';
  if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}filterMokiMessages();
  if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
@@ -619,6 +621,37 @@ async function loadMessages(){
 $('chatMessages').addEventListener('click',async event=>{
  const replyButton=event.target.closest('.moki-reply-message');
   if(replyButton){const messageId=replyButton.dataset.messageId;const message=await client.from('messages').select('id,content').eq('id',messageId).maybeSingle();if(message.error){alert('Reply မလုပ်နိုင်ပါ: '+message.error.message);return}if(message.data)setMokiReply(message.data);return;}
+  const forwardButton=event.target.closest('.moki-forward-message');
+  if(forwardButton&&!forwardButton.disabled){
+   const uid=user?.id,messageId=forwardButton.dataset.messageId,peer=activeChat;
+   if(!uid||!messageId||!peer)return;
+   forwardButton.disabled=true;
+   try{
+    const source=await client.from('messages').select('content').eq('id',messageId).or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).maybeSingle();
+    if(source.error)throw source.error;if(!source.data)throw Error('Forward လုပ်မည့်စာကို မတွေ့ပါ။');
+    const friends=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid);
+    if(friends.error)throw friends.error;
+    const ids=[...new Set((friends.data||[]).map(x=>x.requester_id===uid?x.addressee_id:x.requester_id))];
+    if(!ids.length)throw Error('Forward လုပ်ရန် သူငယ်ချင်းမရှိသေးပါ။');
+    const profiles=await client.from('profiles').select('id,username,display_name').in('id',ids);
+    if(profiles.error)throw profiles.error;
+    if(user?.id!==uid||activeChat!==peer)return;
+    const choices=(profiles.data||[]).map((p,i)=>({id:p.id,label:p.display_name||p.username||'Moki user'}));
+    if(!choices.length)throw Error('သူငယ်ချင်းစာရင်း မရရှိပါ။');
+    const selection=prompt('Forward ပို့မည့်သူကို နံပါတ်ဖြင့် ရွေးပါ။\n'+choices.map((p,i)=>(i+1)+'. '+p.label).join('\n'));
+    if(selection===null)return;
+    const index=Number(selection)-1;if(!Number.isInteger(index)||index<0||index>=choices.length)throw Error('မှန်ကန်သော နံပါတ်ကို ရွေးပါ။');
+    const target=choices[index];
+    const forwarded='↗ Forwarded message\n'+source.data.content;
+    if(forwarded.length>5000)throw Error('Forward လုပ်မည့်စာသည် အလွန်ရှည်နေပါသည်။');
+    const sent=await client.from('messages').insert({sender_id:uid,receiver_id:target.id,content:forwarded});
+    if(sent.error)throw sent.error;
+    if(user?.id!==uid)return;
+    await notify(target.id,'message',null,'Forward လုပ်ထားသော Message အသစ်ရောက်ရှိနေသည်။');
+    alert(target.label+' ထံ Forward ပို့ပြီးပါပြီ။');
+   }catch(error){alert('Forward မလုပ်နိုင်ပါ: '+error.message)}finally{forwardButton.disabled=false}
+   return;
+  }
   const reactionButton=event.target.closest('.moki-add-reaction,.moki-reaction');
  if(reactionButton&&!reactionButton.disabled){
   const messageId=reactionButton.dataset.messageId,emoji=reactionButton.dataset.emoji,uid=user?.id;
