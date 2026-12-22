@@ -329,6 +329,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <h3>LIVE earnings by stream</h3><div id="mokiStudioStreamEarnings">Loading…</div>
   <p id="mokiStudioMoneyStatus" role="status" style="font-size:13px;color:#666">Loading test earnings…</p>
   <h3>Gift History · Latest 50</h3><div id="mokiStudioGiftHistory">Loading…</div>
+  <div style="background:#f5f5f5;border-radius:10px;padding:14px;margin:12px 0"><h3>Paid Creator Earnings · MYR</h3><strong id="mokiStudioPaidAvailable" style="font-size:24px">RM 0.00</strong><p id="mokiStudioPaidReserved" style="font-size:12px;color:#666">Reserved payout: RM 0.00</p><small>Only verified paid LIVE gifts are included. Test Diamonds are not cash.</small></div>
   <h3>Paid LIVE Gift Earnings · MYR</h3><div id="mokiStudioPaidGiftHistory">Loading…</div>
   <p style="font-size:12px;color:#777">Cash conversion and withdrawals are disabled until a verified real-money payout provider is approved and connected.</p>
  </div>
@@ -1224,6 +1225,15 @@ async function saveMokiPayoutProfile(){
  finally{button.disabled=false}
 }
 
+async function loadMokiCreatorPaidEarnings(uid){
+ try{
+  const {data,error}=await client.rpc('moki_get_creator_paid_earnings');
+  if(user?.id!==uid||$('mokiStudioPage').classList.contains('hidden'))return;
+  if(error)throw error;
+  $('mokiStudioPaidAvailable').textContent='RM '+(Number(data?.available_earnings_minor||0)/100).toFixed(2);
+  $('mokiStudioPaidReserved').textContent='Reserved payout: RM '+(Number(data?.reserved_payout_minor||0)/100).toFixed(2);
+ }catch(e){if(user?.id===uid)$('mokiStudioPaidAvailable').textContent='Unavailable'}
+}
 async function loadMokiPaidCreatorGiftHistory(uid){
  const host=$('mokiStudioPaidGiftHistory');host.textContent='Loading paid LIVE gifts…';
  try{
@@ -1281,6 +1291,7 @@ async function loadMokiStudioEarnings(){
    row.append(left,right);host.append(row);
   }
   status.textContent='TEST ledger only · All-time totals are complete; stream earnings show the latest 30 streams with gifts and history shows the latest 50 gifts.';
+  void loadMokiCreatorPaidEarnings(uid);
   void loadMokiPaidCreatorGiftHistory(uid);
  }catch(e){if(user?.id===uid){status.textContent='Unable to load creator test earnings: '+e.message;host.textContent='History unavailable.';streamsHost.textContent='Stream earnings unavailable.'}}
 }
