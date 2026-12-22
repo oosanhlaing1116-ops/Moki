@@ -416,7 +416,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <p id="mokiPayoutStagingStatus" role="status" style="font-size:12px;color:#666">Staging tests are disabled by default. CHIP staging secrets are also required.</p>
    <button id="mokiPayoutAdminRefresh" type="button" style="width:100%">Refresh payout queue</button>
    <div id="mokiPayoutAdminQueue" style="margin-top:12px;font-size:13px"></div>
-   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div><h4 style="margin:16px 0 6px">Private verification documents</h4><button id="mokiCreatorDocumentAdminRefresh" type="button" style="width:100%">Refresh document review queue</button><div id="mokiCreatorDocumentAdminList" style="font-size:12px;margin-top:8px">Private document queue loads with verification review.</div><h4 style="margin:16px 0 6px">Document decision audit · latest 100</h4><button id="mokiCreatorDocumentAuditRefresh" type="button" style="width:100%">Refresh document decision audit</button><div id="mokiCreatorDocumentAudit" style="font-size:12px;margin-top:8px">Document decisions are append-only.</div></div>
+   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div><h4 style="margin:16px 0 6px">Identity &amp; business verification decisions · latest 100</h4><button id="mokiCreatorProfileVerificationAuditRefresh" type="button" style="width:100%">Refresh profile verification audit</button><div id="mokiCreatorProfileVerificationAudit" style="font-size:12px;margin-top:8px">Profile verification decisions are append-only.</div><h4 style="margin:16px 0 6px">Private verification documents</h4><button id="mokiCreatorDocumentAdminRefresh" type="button" style="width:100%">Refresh document review queue</button><div id="mokiCreatorDocumentAdminList" style="font-size:12px;margin-top:8px">Private document queue loads with verification review.</div><h4 style="margin:16px 0 6px">Document decision audit · latest 100</h4><button id="mokiCreatorDocumentAuditRefresh" type="button" style="width:100%">Refresh document decision audit</button><div id="mokiCreatorDocumentAudit" style="font-size:12px;margin-top:8px">Document decisions are append-only.</div></div>
    <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
     <h4 style="margin:0 0 8px">Creator payout audit history · latest 100</h4>
     <button id="mokiPayoutAuditRefresh" type="button" style="width:100%">Refresh audit history</button>
@@ -1244,6 +1244,7 @@ async function recordMokiCreatorVerificationReview(creatorId,action,reason,butto
   if(error)throw error;if(user?.id!==uid)return;
   status.textContent='Review event recorded. Verification status and payout permissions were not changed.';
   await loadMokiCreatorVerificationAudit();
+  await loadMokiCreatorProfileVerificationAudit();
  }catch(e){if(user?.id===uid)status.textContent='Review event not recorded: '+(e.message||'Unknown error')}
  finally{button.disabled=false}
 }
@@ -1265,6 +1266,31 @@ async function loadMokiCreatorVerificationAudit(){
  }catch(e){if(user?.id===uid)host.textContent='Review audit unavailable: '+(e.message||'Unknown error')}
 }
 $('mokiCreatorVerificationAuditRefresh')?.addEventListener('click',()=>void loadMokiCreatorVerificationAudit());
+async function recordMokiCreatorProfileVerification(creatorId,scope,statusValue,reason,button,host){
+ const uid=user?.id;if(!uid)return;
+ if(!reason||reason.trim().length<3){host.textContent='A review reason of at least 3 characters is required.';return}
+ const label=statusValue==='verified'?'mark this '+scope+' as verified':statusValue==='rejected'?'reject this '+scope:'set '+scope+' status to '+statusValue;
+ if(!confirm('Confirm: '+label+'? This will NOT enable creator payouts or change payment-provider verification.'))return;
+ button.disabled=true;host.textContent='Saving verification decision…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_set_creator_profile_verification',{p_creator_id:creatorId,p_scope:scope,p_status:statusValue,p_reason:reason.trim()});
+  if(error)throw error;if(user?.id!==uid)return;
+  host.textContent='Saved '+scope+' status: '+(data?.new_status||statusValue)+'. Payout permissions unchanged.';
+  await Promise.all([loadMokiCreatorVerificationQueue(),loadMokiCreatorProfileVerificationAudit()]);
+ }catch(e){if(user?.id===uid)host.textContent='Decision not saved: '+(e.message||'Unknown error')}
+ finally{button.disabled=false}
+}
+async function loadMokiCreatorProfileVerificationAudit(){
+ const uid=user?.id,host=$('mokiCreatorProfileVerificationAudit');if(!uid||!host)return;
+ host.textContent='Loading profile verification audit…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_list_creator_profile_verification_events',{p_limit:100});if(error)throw error;if(user?.id!==uid)return;
+  host.replaceChildren();const rows=Array.isArray(data)?data:[];
+  if(!rows.length){host.textContent='No identity or business verification decisions recorded.';return}
+  rows.forEach(event=>{const line=document.createElement('article');line.style.cssText='border-top:1px solid #ddd;padding:8px 0';const title=document.createElement('strong');title.textContent=(event.legal_name||'Creator')+' · '+String(event.verification_scope||'').toUpperCase()+' · '+String(event.previous_status)+' → '+String(event.new_status);const detail=document.createElement('p');detail.style.cssText='margin:4px 0;color:#666';detail.textContent=(event.reason||'')+' · '+new Date(event.created_at).toLocaleString('en-MY');line.append(title,detail);host.append(line)});
+ }catch(e){if(user?.id===uid)host.textContent='Profile verification audit unavailable: '+e.message}
+}
+$('mokiCreatorProfileVerificationAuditRefresh')?.addEventListener('click',()=>void loadMokiCreatorProfileVerificationAudit());
 function renderMokiCreatorVerificationQueue(){
  const host=$('mokiCreatorVerificationQueue');if(!host)return;
  const term=String($('mokiCreatorVerificationSearch')?.value||'').trim().toLowerCase();
@@ -1275,7 +1301,7 @@ function renderMokiCreatorVerificationQueue(){
  rows.forEach(row=>{
   const card=document.createElement('article');card.style.cssText='border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0';
   const title=document.createElement('strong');title.textContent=(row.legal_name||'Creator')+' · '+String(row.creator_type||'individual').toUpperCase();card.append(title);
-  const details=document.createElement('p');details.textContent=[row.business_name,row.registration_number_masked?'Registration '+row.registration_number_masked:null,'Country '+row.country,'Identity '+row.verification_status,'Onboarding '+row.onboarding_status,'Bank '+row.provider_bank_status+(row.provider_bank_last4?' · ending '+row.provider_bank_last4:''),'Payouts '+(row.payouts_enabled?'enabled':'disabled')].filter(Boolean).join(' · ');card.append(details);
+  const details=document.createElement('p');details.textContent=[row.business_name,row.registration_number_masked?'Registration '+row.registration_number_masked:null,'Country '+row.country,'Provider KYC '+row.verification_status,'Identity '+(row.identity_verification_status||'not_started'),'Business '+(row.business_verification_status||'not_started'),'Onboarding '+row.onboarding_status,'Bank '+row.provider_bank_status+(row.provider_bank_last4?' · ending '+row.provider_bank_last4:''),'Payouts '+(row.payouts_enabled?'enabled':'disabled')].filter(Boolean).join(' · ');card.append(details);
   const hint=document.createElement('p');hint.style.cssText='font-weight:600;color:#555';hint.textContent='Review guidance: '+String(row.review_hint||'manual_review');card.append(hint);
   const updated=document.createElement('small');updated.textContent='Updated '+(row.updated_at?new Date(row.updated_at).toLocaleString('en-MY'):'unknown')+(row.last_verified_at?' · Last verified '+new Date(row.last_verified_at).toLocaleString('en-MY'):'');card.append(updated);
   const reviewSelect=document.createElement('select');reviewSelect.style.cssText='width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;margin:8px 0;background:#fff;color:#111';
@@ -1284,6 +1310,9 @@ function renderMokiCreatorVerificationQueue(){
   const reviewStatus=document.createElement('small');reviewStatus.setAttribute('role','status');reviewStatus.style.cssText='display:block;color:#555;margin:5px 0';
   const reviewButton=document.createElement('button');reviewButton.type='button';reviewButton.textContent='Record review event';reviewButton.onclick=()=>void recordMokiCreatorVerificationReview(row.creator_id,reviewSelect.value,reviewReason.value,reviewButton,reviewStatus);
   card.append(reviewSelect,reviewReason,reviewButton,reviewStatus);
+  const profileDecision=document.createElement('div');profileDecision.style.cssText='border-top:1px solid #ddd;margin-top:10px;padding-top:10px;display:grid;gap:7px';
+  const addDecision=(scope,current)=>{if(scope==='business'&&row.creator_type!=='business')return;const heading=document.createElement('strong');heading.textContent=scope==='identity'?'Identity verification decision':'Business verification decision';const select=document.createElement('select');select.style.cssText='width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#111';[['pending','Pending'],['verified','Verified'],['needs_information','Needs information'],['rejected','Rejected']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;select.append(o)});select.value=['pending','verified','needs_information','rejected'].includes(current)?current:'pending';const reason=document.createElement('textarea');reason.rows=2;reason.maxLength=1000;reason.placeholder='Required reason for '+scope+' decision (3–1000 characters)';reason.style.cssText='width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box';const save=document.createElement('button');save.type='button';save.textContent='Save '+scope+' verification decision';const result=document.createElement('small');result.style.color='#666';save.onclick=()=>void recordMokiCreatorProfileVerification(row.creator_id,scope,select.value,reason.value,save,result);profileDecision.append(heading,select,reason,save,result)};
+  addDecision('identity',row.identity_verification_status);addDecision('business',row.business_verification_status);card.append(profileDecision);
   host.append(card);
  });
 }
