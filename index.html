@@ -2280,17 +2280,31 @@ for(const [id,kind,on,off] of [['mokiLiveMic','audio','Mute mic','Unmute mic'],[
 $('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
 $('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
 
-let mokiLiveGiftCatalog=[],mokiLivePendingGift=null;
+let mokiLiveGiftCatalog=[],mokiLivePendingGift=null,mokiLiveGiftMode='test';
 async function mokiLiveLoadGiftOptions(){
  const select=$('mokiLiveGiftSelect');select.replaceChildren(new Option('Loading gifts…',''));
- const {data,error}=await client.from('moki_test_gift_catalog').select('code,label,coin_cost').order('coin_cost');
- if(error){select.replaceChildren(new Option('Gift catalog unavailable',''));$('mokiLiveGiftStatus').textContent='Gift catalog မရနိုင်ပါ။';return}
- mokiLiveGiftCatalog=data||[];select.replaceChildren();
+ const paid=await client.rpc('moki_get_paid_live_gift_catalog');
+ if(paid.data?.enabled===true){
+  mokiLiveGiftMode='paid';mokiLiveGiftCatalog=paid.data.gifts||[];
+ }else{
+  mokiLiveGiftMode='test';
+  const {data,error}=await client.from('moki_test_gift_catalog').select('code,label,coin_cost').order('coin_cost');
+  if(error){select.replaceChildren(new Option('Gift catalog unavailable',''));$('mokiLiveGiftStatus').textContent='Gift catalog မရနိုင်ပါ။';return}
+  mokiLiveGiftCatalog=data||[];
+ }
+ select.replaceChildren();
  if(!mokiLiveGiftCatalog.length){select.add(new Option('No gifts available',''));return}
  for(const gift of mokiLiveGiftCatalog)select.add(new Option(gift.label+' · '+gift.coin_cost+' Coins',gift.code));
+ $('mokiLiveGiftStatus').textContent=mokiLiveGiftMode==='paid'?'Paid LIVE Gifts · Real-money ledger':'Test LIVE Gifts · Test Coins only';
 }
 async function mokiLiveRefreshGiftBalance(){
  const uid=user?.id;if(!uid)return;
+ if(mokiLiveGiftMode==='paid'){
+  const {data,error}=await client.rpc('moki_get_paid_coin_wallet');
+  if(user?.id!==uid)return;
+  $('mokiLiveGiftBalance').textContent=error?'Paid coin balance unavailable':'Your paid balance: '+Number(data?.balance_coins||0).toLocaleString('en-MY')+' Coins';
+  return;
+ }
  const {data,error}=await client.from('moki_test_coin_wallets').select('balance').eq('user_id',uid).maybeSingle();
  if(user?.id!==uid)return;
  $('mokiLiveGiftBalance').textContent=error?'Coin balance unavailable':'Your test balance: '+Number(data?.balance||0).toLocaleString('en-MY')+' Coins';
@@ -2300,17 +2314,22 @@ $('mokiLiveSendGift').onclick=async()=>{
  const button=$('mokiLiveSendGift'),gift=mokiLiveGiftCatalog.find(x=>x.code===code);
  if(!sender||!recipient||!stream||!gift||button.disabled)return;
  if(sender===recipient){$('mokiLiveGiftStatus').textContent='ကိုယ့် LIVE ကို ကိုယ် Gift ပို့လို့မရပါ။';return}
- button.disabled=true;$('mokiLiveGiftStatus').textContent='Sending test gift…';
+ button.disabled=true;$('mokiLiveGiftStatus').textContent=mokiLiveGiftMode==='paid'?'Sending paid LIVE gift…':'Sending test gift…';
  try{
-  const requestKey=sender+':'+recipient+':'+code;
+  const requestKey=sender+':'+recipient+':code:'+code+':stream:'+stream;
   if(!mokiLivePendingGift||mokiLivePendingGift.key!==requestKey)mokiLivePendingGift={key:requestKey,id:crypto.randomUUID()};
-  const {data,error}=await client.rpc('moki_test_send_gift',{p_sender:sender,p_recipient:recipient,p_code:code,p_request:mokiLivePendingGift.id,p_stream_id:stream});
+  let result;
+  if(mokiLiveGiftMode==='paid'){
+   result=await client.rpc('moki_send_paid_coin_live_gift',{p_recipient:recipient,p_gift_code:code,p_request_id:mokiLivePendingGift.id,p_stream_id:stream});
+  }else{
+   result=await client.rpc('moki_test_send_gift',{p_sender:sender,p_recipient:recipient,p_code:code,p_request:mokiLivePendingGift.id,p_stream_id:stream});
+  }
   if(user?.id!==sender||mokiLiveViewerStreamId!==stream)return;
-  if(error)throw error;
+  if(result.error)throw result.error;
   mokiLivePendingGift=null;
   await mokiLiveRefreshGiftBalance();
   mokiLiveChatLine('You sent 🎁',gift.label+' · '+gift.coin_cost+' Coins');
-  $('mokiLiveGiftStatus').textContent='Gift ပို့ပြီးပါပြီ။ Creator အတွက် test Diamonds စာရင်းသွင်းထားပါတယ်။';
+  $('mokiLiveGiftStatus').textContent=mokiLiveGiftMode==='paid'?'Paid Gift sent. Creator MYR earnings and Moki commission were recorded.':'Gift ပို့ပြီးပါပြီ။ Creator အတွက် test Diamonds စာရင်းသွင်းထားပါတယ်။';
  }catch(e){
   $('mokiLiveGiftStatus').textContent=String(e?.message||'Gift ပို့မရပါ။').includes('Insufficient test coins')?'Coins မလုံလောက်ပါ။ Wallet မှ Test Coins ဖြည့်ပါ။':'Gift ပို့မအောင်မြင်ပါ။ ထပ်စမ်းကြည့်ပါ။';
  }finally{button.disabled=!mokiLiveViewerStreamId}
