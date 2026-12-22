@@ -46,6 +46,7 @@ const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXB
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
 function mokiChatDraftKey(uid,peer){return 'moki-chat-draft-v1:'+uid+':'+encodeURIComponent(peer)}
+const mokiAttachmentSaveTasks=new Map();
 function mokiChatAttachmentDb(){
  return new Promise((resolve,reject)=>{
   const request=indexedDB.open('moki-chat-outbox-v1',1);
@@ -1934,7 +1935,7 @@ async function hydrateMokiGroupAttachmentNodes(root){
   node.innerHTML=preview+(caption?'<div style="margin-top:6px;white-space:pre-wrap">'+esc(caption)+'</div>':'');
  }
 }
-$('chatAttachment').addEventListener('change',()=>{const file=$('chatAttachment').files[0];if(file&&user?.id&&activeChat)void mokiStoreChatAttachment(user.id,activeChat,file).then(saved=>{if(activeChat&&user?.id&&saved)$('chatUploadStatus').textContent='Offline မှာပါ သိမ်းထားပြီးပါပြီ · '+file.name+' · Send နှိပ်ပါ';else if(!saved)$('chatUploadStatus').textContent='ဒီဖိုင်ကို Offline အတွက် သိမ်းမရပါ။'});else if(!file&&user?.id&&activeChat)void mokiClearChatAttachmentDraft(user.id,activeChat);if(file)$('chatUploadStatus').textContent=file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB'});
+$('chatAttachment').addEventListener('change',()=>{const file=$('chatAttachment').files[0],uid=user?.id,peer=activeChat;if(file&&uid&&peer){const key=uid+':'+peer,task=mokiStoreChatAttachment(uid,peer,file);mokiAttachmentSaveTasks.set(key,task);void task.then(saved=>{if(mokiAttachmentSaveTasks.get(key)===task)mokiAttachmentSaveTasks.delete(key);if(user?.id===uid&&activeChat===peer&&saved)$('chatUploadStatus').textContent='Offline မှာပါ သိမ်းထားပြီးပါပြီ · '+file.name+' · Send နှိပ်ပါ';else if(!saved&&user?.id===uid&&activeChat===peer)$('chatUploadStatus').textContent='ဒီဖိုင်ကို Offline အတွက် သိမ်းမရပါ။'})}else if(!file&&uid&&peer)void mokiClearChatAttachmentDraft(uid,peer);if(file)$('chatUploadStatus').textContent=file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB'});
 $('chatAttachment').addEventListener('change',()=>{if($('chatAttachment').files[0])mokiVoiceBlob=null});
 $('recordVoiceBtn').addEventListener('click',async()=>{
  const btn=$('recordVoiceBtn');
@@ -1967,6 +1968,7 @@ $('sendForm').onsubmit=async e=>{
  const content=$('messageText').value.trim(),selectedFile=$('chatAttachment').files[0],file=selectedFile||(mokiVoiceBlob?new File([mokiVoiceBlob],'voice-message.'+(mokiVoiceBlob.type.includes('ogg')?'ogg':mokiVoiceBlob.type.includes('mp4')?'m4a':'webm'),{type:mokiVoiceBlob.type.split(';')[0]||'audio/webm'}):null),peer=activeChat,uid=user?.id,b=$('sendForm').querySelector('button');
  if((!content&&!file)||!peer||!uid||b.disabled)return;
  if(!navigator.onLine){const message='အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Message မပို့ရသေးပါ။ ရေးထားသောစာသားနှင့် ရွေးထားသောဖိုင်ကို မဖျက်ထားပါ။ အင်တာနက်ပြန်ရပါက Send ကို ကိုယ်တိုင်နှိပ်ပြီး ပြန်ပို့ပါ။';$('chatUploadStatus').textContent=message;alert(message);return;}
+ const pendingAttachmentSave=mokiAttachmentSaveTasks.get(uid+':'+peer);if(pendingAttachmentSave)await pendingAttachmentSave;
  if(window.mokiActiveGroup){
   if(!content&&!file)return;
   b.disabled=true;let groupUploadedPath=null;
