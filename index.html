@@ -998,8 +998,17 @@ async function loadMokiAdminPayoutQueue(){
   summary.textContent='Pending '+(counts.requested||0)+' · Approved '+(counts.approved||0)+' · Processing '+(counts.processing||0)+' · Failed '+(counts.failed||0)+' · Completed '+((counts.paid||0)+(counts.completed||0))+' · Recent history '+rows.length;
   host.append(summary);
   if(!rows.length){const empty=document.createElement('p');empty.textContent='No payout requests in the queue or recent history.';host.append(empty);await loadMokiPayoutAuditHistory();return}
+  const toolbar=document.createElement('div');toolbar.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,180px);gap:8px;margin:10px 0';
+  const search=document.createElement('input');search.type='search';search.placeholder='Search creator, business, bank or payout ID';search.setAttribute('aria-label','Search payout requests');search.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:0';
+  const statusFilter=document.createElement('select');statusFilter.setAttribute('aria-label','Filter payout status');statusFilter.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#111';
+  [['all','All statuses'],['requested','Requested'],['approved','Approved'],['processing','Processing'],['completed','Completed'],['paid','Paid'],['failed','Failed'],['rejected','Rejected']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;statusFilter.append(option)});
+  const sortFilter=document.createElement('select');sortFilter.setAttribute('aria-label','Sort payout requests');sortFilter.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#111';
+  [['oldest','Oldest first'],['newest','Newest first'],['largest','Largest amount'],['smallest','Smallest amount']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;sortFilter.append(option)});
+  toolbar.append(search,statusFilter,sortFilter);toolbar.style.gridTemplateColumns='minmax(0,1fr) minmax(120px,180px)';host.append(toolbar);
+  const resultCount=document.createElement('small');resultCount.style.cssText='display:block;color:#666;margin:6px 0';host.append(resultCount);
+  const payoutCards=[];
   rows.forEach(row=>{
-   const card=document.createElement('div');card.style.cssText='border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0';
+   const card=document.createElement('div');card.className='mokiPayoutQueueRow';card.dataset.status=String(row.status||'unknown').toLowerCase();card.dataset.requested=String(row.requested_at||'');card.dataset.amount=String(Number(row.amount_minor||0));card.dataset.search=[row.id,row.legal_name,row.creator_type,row.business_name,row.bank_name,row.bank_last4,row.status,row.provider_reference,row.provider_payout_id].filter(Boolean).join(' ').toLowerCase();card.style.cssText='border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0';
    const title=document.createElement('strong');title.textContent=(row.legal_name||'Creator')+' · RM'+(Number(row.amount_minor||0)/100).toFixed(2);
    const meta=document.createElement('p');meta.textContent=(row.creator_type||'')+(row.business_name?' · '+row.business_name:'')+' · '+String(row.status||'').toUpperCase()+' · Holder: '+(row.bank_name||'pending')+' · ending '+(row.bank_last4||'••••')+' · Requested '+new Date(row.requested_at).toLocaleString('en-MY')+' · '+Number(row.age_hours||0)+'h old';
    card.append(title,meta);
@@ -1032,8 +1041,22 @@ async function loadMokiAdminPayoutQueue(){
     card.append(recoverId,recover);
    }
    if(row.provider_transfer_state){const transfer=document.createElement('small');transfer.style.display='block';transfer.textContent='CHIP state: '+row.provider_transfer_state+(row.provider_receipt_url?' · Receipt available':'');card.append(transfer)}
-   host.append(card);
+   host.append(card);payoutCards.push(card);
   });
+  const applyQueueFilters=()=>{
+   const query=search.value.trim().toLowerCase(),status=statusFilter.value;
+   payoutCards.forEach(card=>{card.hidden=!!((status!=='all'&&card.dataset.status!==status)|| (query&&!card.dataset.search.includes(query)))});
+   const visible=payoutCards.filter(card=>!card.hidden).length;
+   resultCount.textContent='Showing '+visible+' of '+payoutCards.length+' payout requests.';
+   const sorted=payoutCards.slice().sort((a,b)=>{
+    if(sortFilter.value==='largest')return Number(b.dataset.amount)-Number(a.dataset.amount);
+    if(sortFilter.value==='smallest')return Number(a.dataset.amount)-Number(b.dataset.amount);
+    const delta=new Date(a.dataset.requested).getTime()-new Date(b.dataset.requested).getTime();
+    return sortFilter.value==='newest'?-delta:delta;
+   });
+   sorted.forEach(card=>host.insertBefore(card,resultCount.nextSibling));
+  };
+  search.addEventListener('input',applyQueueFilters);statusFilter.addEventListener('change',applyQueueFilters);sortFilter.addEventListener('change',applyQueueFilters);applyQueueFilters();
   await loadMokiPayoutAuditHistory();
  }catch(e){if(user?.id===uid){$('mokiPayoutAdminPanel').classList.add('hidden');host.textContent='Admin access is not available for this account.'}}
 }
