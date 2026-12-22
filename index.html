@@ -2635,11 +2635,17 @@ async function mokiLiveStartHost(){
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new))
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_test_gift_events',filter:'recipient_id=eq.'+user.id},payload=>{
     const gift=payload.new||{};
-    if(gift.recipient_id===user?.id&&gift.stream_id===mokiLiveStreamId)mokiLiveChatLine('🎁 Test gift received',String(gift.gift_code||'gift')+' · '+Number(gift.coin_cost||0)+' Coins');
+    if(gift.recipient_id!==user?.id||gift.stream_id!==mokiLiveStreamId)return;
+    const giftPayload={kind:'test',gift_code:String(gift.gift_code||'gift'),coin_cost:Number(gift.coin_cost||0)};
+    mokiLiveChatLine('🎁 Test gift received',giftPayload.gift_code+' · '+giftPayload.coin_cost+' Coins');
+    for(const id of mokiLiveHostPeers.keys())if(id!==gift.sender_id&&mokiLiveHostPeers.get(id)?.connectionState==='connected')void mokiLiveSend(mokiLiveStreamId,id,'gift',giftPayload).catch(()=>{});
    })
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_paid_coin_gift_events',filter:'recipient_id=eq.'+user.id},payload=>{
     const gift=payload.new||{};
-    if(gift.recipient_id===user?.id&&gift.stream_id===mokiLiveStreamId)mokiLiveChatLine('🎁 Paid gift received',String(gift.gift_code||'gift')+' · '+Number(gift.coin_cost||0)+' Coins · Creator '+(Number(gift.creator_earnings_minor||0)/100).toFixed(2)+' MYR');
+    if(gift.recipient_id!==user?.id||gift.stream_id!==mokiLiveStreamId)return;
+    const giftPayload={kind:'paid',gift_code:String(gift.gift_code||'gift'),coin_cost:Number(gift.coin_cost||0),creator_earnings_minor:Number(gift.creator_earnings_minor||0)};
+    mokiLiveChatLine('🎁 Paid gift received',giftPayload.gift_code+' · '+giftPayload.coin_cost+' Coins · Creator '+(giftPayload.creator_earnings_minor/100).toFixed(2)+' MYR');
+    for(const id of mokiLiveHostPeers.keys())if(id!==gift.sender_id&&mokiLiveHostPeers.get(id)?.connectionState==='connected')void mokiLiveSend(mokiLiveStreamId,id,'gift',giftPayload).catch(()=>{});
    });
   mokiLiveChannel=channel;
   await new Promise((resolve,reject)=>channel.subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')reject(Error('LIVE Realtime ချိတ်ဆက်မရပါ: '+status))}));
@@ -2749,6 +2755,11 @@ async function mokiLiveViewerSignal(row){
  if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId)return;
  try{
   if(row.signal_type==='leave'){await mokiLiveLeave(false);mokiLiveStatus('Host က LIVE ပြီးဆုံးလိုက်ပါပြီ။');return}
+  if(row.signal_type==='gift'){
+   const gift=row.payload||{},kind=gift.kind==='paid'?'Paid':'Test';
+   const detail=String(gift.gift_code||'gift')+' · '+Number(gift.coin_cost||0)+' Coins'+(gift.kind==='paid'?' · Creator '+(Number(gift.creator_earnings_minor||0)/100).toFixed(2)+' MYR':'');
+   mokiLiveChatLine('🎁 '+kind+' gift received',detail);return;
+  }
   if(row.signal_type==='comment'||row.signal_type==='reaction'){mokiLiveChatLine('LIVE',String(row.payload?.message||'').slice(0,300));return}
   const pc=mokiLiveViewerPc;if(!pc)return;
   if(row.signal_type==='offer'){
