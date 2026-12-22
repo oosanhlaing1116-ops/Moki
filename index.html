@@ -129,6 +129,11 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 #cameraLive.filter-mono{filter:grayscale(1)}#cameraLive.filter-warm{filter:sepia(.28) saturate(1.3)}#cameraLive.filter-cool{filter:hue-rotate(18deg) saturate(.9)}#cameraLive.filter-vivid{filter:saturate(1.7) contrast(1.08)}#cameraLive.filter-fade{filter:contrast(.82) brightness(1.08) saturate(.75)}
 #cameraLive.effect-soft{filter:brightness(1.08) saturate(.9)}#cameraLive.effect-vintage{filter:sepia(.35) contrast(.9)}#cameraLive.effect-dramatic{filter:contrast(1.35) saturate(1.2)}
 
+#mokiLivePanel{position:relative;z-index:9;margin:8px 12px;padding:14px;background:#151515;border:1px solid #444;border-radius:16px;color:#fff;max-height:42vh;overflow:auto}
+#mokiLivePanel h3{margin:0 0 8px}#mokiLivePanel input{width:100%;box-sizing:border-box;background:#292929;color:#fff;border:1px solid #666;border-radius:10px;padding:11px;margin:6px 0}
+#mokiLivePanel button{background:#fff;color:#111;border-radius:18px;padding:9px 14px;margin:4px;font-weight:700}
+#mokiLivePanel video{width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:12px;margin-top:8px}
+.moki-live-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;border-bottom:1px solid #444}
 </style>
 </head>
 <body>
@@ -172,6 +177,17 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <div id="cameraFilterDots"><button type="button" aria-label="Filter 1">◉</button><button type="button" aria-label="Filter 2">◉</button></div>
  </div>
  <div class="camera-modes"><button class="active" data-bottom-mode="camera">CAMERA</button><button data-bottom-mode="create">CREATE</button><button data-bottom-mode="live">LIVE</button></div>
+ <section id="mokiLivePanel" hidden>
+  <h3>Moki LIVE</h3>
+  <p id="mokiLiveStatus">Live လွှင့်ရန် သို့မဟုတ် Live ကြည့်ရန် ရွေးပါ။</p>
+  <input id="mokiLiveTitle" maxlength="120" placeholder="LIVE ခေါင်းစဉ်">
+  <button id="mokiStartLive" type="button">Go LIVE</button>
+  <button id="mokiStopLive" type="button" hidden>End LIVE</button>
+  <video id="mokiLiveHostVideo" autoplay muted playsinline hidden></video>
+  <div id="mokiLiveList"><button id="mokiRefreshLives" type="button">Refresh LIVE list</button><p>LIVE များကို ရှာဖွေနေသည်…</p></div>
+  <video id="mokiLiveViewerVideo" autoplay playsinline controls hidden></video>
+  <button id="mokiLeaveLive" type="button" hidden>Leave LIVE</button>
+ </section>
  <div id="cameraEffectPanel" hidden>
   <div class="camera-panel-title"><b>Filters & Effects</b><button id="cameraEffectsClose" type="button">×</button></div>
   <div id="cameraFilterChoices">
@@ -1153,6 +1169,120 @@ $('cameraChooseSound').onclick=()=>$('cameraSoundInput').click();
 $('cameraSoundInput').onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('audio/'))return $('cameraStatus').textContent='Audio ဖိုင်ကိုသာ ရွေးပါ။';if(mokiCameraSoundUrl)URL.revokeObjectURL(mokiCameraSoundUrl);mokiCameraSoundFile=file;mokiCameraSoundUrl=URL.createObjectURL(file);$('cameraSoundName').textContent=file.name;$('cameraStatus').textContent='Sound ရွေးပြီးပါပြီ။ Video recording မှာ အသံပေါင်းထည့်ပါမယ်။'};
 $('cameraClearSound').onclick=()=>{mokiCameraSoundFile=null;if(mokiCameraSoundUrl)URL.revokeObjectURL(mokiCameraSoundUrl);mokiCameraSoundUrl=null;$('cameraSoundName').textContent='No sound selected';$('cameraSoundInput').value=''};
 $('cameraSoundClose').onclick=()=>$('cameraSoundPanel').hidden=true;
+let mokiLiveStreamId=null,mokiLiveChannel=null,mokiLiveHostStream=null,mokiLiveViewerPc=null,mokiLiveViewerId=null,mokiLiveViewerStreamId=null;
+const mokiLiveHostPeers=new Map(),mokiLiveIceQueues=new Map();
+function mokiLiveStatus(message){$('mokiLiveStatus').textContent=message}
+async function mokiLiveSend(streamId,recipientId,type,payload=null){
+ const {error}=await client.from('moki_live_signals').insert({stream_id:streamId,sender_id:user.id,recipient_id:recipientId,signal_type:type,payload});
+ if(error)throw error;
+}
+function mokiLivePeerConfig(){return {iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]}}
+async function mokiLiveStartHost(){
+ if(!user||!navigator.onLine)return mokiLiveStatus('Login ဝင်ပြီး Internet ချိတ်ဆက်ပါ။');
+ if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia)return mokiLiveStatus('ဒီ Browser မှာ LIVE မရနိုင်ပါ။');
+ try{
+  if(!mokiCameraStream)await startMokiCamera();
+  if(!mokiCameraStream)return;
+  const title=$('mokiLiveTitle').value.trim()||'Moki LIVE';
+  const created=await client.from('moki_live_streams').insert({host_id:user.id,title,status:'live'}).select('id').single();
+  if(created.error)throw created.error;
+  mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCameraStream;
+  $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
+  $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;
+  mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');
+  mokiLiveChannel=client.channel('moki-live-host-'+mokiLiveStreamId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new))
+   .subscribe();
+ }catch(e){mokiLiveStatus('LIVE စတင်မရပါ: '+e.message)}
+}
+async function mokiLiveHostSignal(row){
+ if(!row||row.stream_id!==mokiLiveStreamId||row.signal_type!=='join'||!mokiLiveHostStream)return;
+ const viewer=row.sender_id;
+ try{
+  if(mokiLiveHostPeers.has(viewer))return;
+  const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);
+  mokiLiveIceQueues.set(viewer,[]);
+  mokiLiveHostStream.getTracks().forEach(t=>pc.addTrack(t,mokiLiveHostStream));
+  pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(console.warn)};
+  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer)}};
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  await mokiLiveSend(mokiLiveStreamId,viewer,'offer',pc.localDescription.toJSON());
+ }catch(e){mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}
+}
+async function mokiLiveStopHost(){
+ const id=mokiLiveStreamId;if(!id)return;
+ if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
+ for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
+ await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id).eq('host_id',user.id);
+ mokiLiveStreamId=null;mokiLiveHostStream=null;$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
+ $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
+}
+async function mokiLiveLoadList(){
+ const box=$('mokiLiveList');box.querySelectorAll('.moki-live-item').forEach(x=>x.remove());
+ const {data,error}=await client.from('moki_live_streams').select('id,host_id,title,created_at').eq('status','live').order('created_at',{ascending:false}).limit(30);
+ if(error){box.insertAdjacentHTML('beforeend','<p>'+esc(error.message)+'</p>');return}
+ if(!data?.length){box.insertAdjacentHTML('beforeend','<p>လက်ရှိ LIVE မရှိသေးပါ။</p>');return}
+ for(const item of data){
+  if(item.host_id===user.id)continue;
+  const row=document.createElement('div');row.className='moki-live-item';
+  const title=document.createElement('span');title.textContent='🔴 '+item.title;
+  const watch=document.createElement('button');watch.type='button';watch.textContent='Watch';
+  watch.onclick=()=>void mokiLiveJoin(item);row.append(title,watch);box.append(row);
+ }
+}
+async function mokiLiveJoin(item){
+ if(!user||!navigator.onLine)return mokiLiveStatus('Internet ချိတ်ဆက်ပါ။');
+ if(mokiLiveViewerPc)await mokiLiveLeave();
+ try{
+  mokiLiveViewerId=item.host_id;mokiLiveViewerStreamId=item.id;
+  const pc=new RTCPeerConnection(mokiLivePeerConfig());mokiLiveViewerPc=pc;
+  mokiLiveIceQueues.set('viewer',[]);
+  pc.ontrack=e=>{$('mokiLiveViewerVideo').srcObject=e.streams[0];$('mokiLiveViewerVideo').hidden=false};
+  pc.onicecandidate=e=>{if(e.candidate)void mokiLiveSend(item.id,item.host_id,'ice',e.candidate.toJSON()).catch(console.warn)};
+  mokiLiveChannel=client.channel('moki-live-viewer-'+item.id+'-'+user.id)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveViewerSignal(payload.new))
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'moki_live_streams',filter:'id=eq.'+item.id},payload=>{if(payload.new.status==='ended')void mokiLiveLeave()})
+   .subscribe();
+  await mokiLiveSend(item.id,item.host_id,'join',{});
+  $('mokiLeaveLive').hidden=false;mokiLiveStatus('LIVE ကို ချိတ်ဆက်နေသည်…');
+ }catch(e){mokiLiveStatus('LIVE ဝင်မရပါ: '+e.message);await mokiLiveLeave()}
+}
+async function mokiLiveViewerSignal(row){
+ if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId||!mokiLiveViewerPc)return;
+ try{
+  const pc=mokiLiveViewerPc;
+  if(row.signal_type==='offer'){
+   await pc.setRemoteDescription(new RTCSessionDescription(row.payload));
+   while(mokiLiveIceQueues.get('viewer')?.length)await pc.addIceCandidate(new RTCIceCandidate(mokiLiveIceQueues.get('viewer').shift()));
+   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+   await mokiLiveSend(mokiLiveViewerStreamId,mokiLiveViewerId,'answer',pc.localDescription.toJSON());
+   mokiLiveStatus('LIVE ကြည့်ရှုနေပါပြီ။');
+  }else if(row.signal_type==='ice'&&row.payload){
+   if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(row.payload));
+   else mokiLiveIceQueues.get('viewer')?.push(row.payload);
+  }
+ }catch(e){mokiLiveStatus('LIVE ချိတ်ဆက်မှု အမှား: '+e.message)}
+}
+async function mokiLiveLeave(){
+ if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
+ if(mokiLiveViewerPc)mokiLiveViewerPc.close();mokiLiveViewerPc=null;
+ if(mokiLiveViewerStreamId&&mokiLiveViewerId&&user)void mokiLiveSend(mokiLiveViewerStreamId,mokiLiveViewerId,'leave',{}).catch(()=>{});
+ mokiLiveViewerId=null;mokiLiveViewerStreamId=null;mokiLiveIceQueues.delete('viewer');
+ $('mokiLiveViewerVideo').pause();$('mokiLiveViewerVideo').srcObject=null;$('mokiLiveViewerVideo').hidden=true;$('mokiLeaveLive').hidden=true;
+ mokiLiveStatus('LIVE မှ ထွက်ပြီးပါပြီ။');
+}
+document.querySelectorAll('[data-bottom-mode]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-bottom-mode]').forEach(x=>x.classList.toggle('active',x===b));
+ const live=b.dataset.bottomMode==='live',create=b.dataset.bottomMode==='create';
+ $('mokiLivePanel').hidden=!live;$('cameraEffectPanel').hidden=true;$('cameraSoundPanel').hidden=true;
+ if(live)void mokiLiveLoadList();
+ if(create){$('cameraCaption').style.display='block';$('mokiCameraStudio').classList.add('ready');$('cameraStatus').textContent='CREATE mode — ဓာတ်ပုံ/ဗီဒီယို Upload သို့မဟုတ် Text ရေးနိုင်ပါတယ်။'}
+});
+$('mokiStartLive').onclick=()=>void mokiLiveStartHost();
+$('mokiStopLive').onclick=()=>void mokiLiveStopHost();
+$('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
+$('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
+
 document.querySelectorAll('#cameraDuration [data-duration]').forEach(b=>b.onclick=()=>{mokiCameraDuration=Number(b.dataset.duration);document.querySelectorAll('#cameraDuration [data-duration]').forEach(x=>x.classList.toggle('active',x===b))});
 document.querySelectorAll('#cameraDuration [data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cameraDuration [data-mode]').forEach(x=>x.classList.toggle('active',x===b));const isText=b.dataset.mode==='text';$('cameraCaption').style.display=isText?'block':'';$('cameraCaption').placeholder=isText?'Write something...':'Add a caption...';$('cameraCapture').hidden=isText||!!mokiCameraBlob;$('cameraPublish').disabled=isText?!$('cameraCaption').value.trim():!mokiCameraBlob;$('mokiCameraStudio').classList.toggle('ready',isText||!!mokiCameraBlob);$('cameraStatus').textContent=isText?'Text Post — စာသားရေးပြီး Next နှိပ်ပါ။':'Camera mode';});
 $('cameraCapture').onclick=async()=>{
