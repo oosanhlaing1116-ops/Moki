@@ -310,6 +310,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 <button class="tool-back" id="mokiOfflineBack" type="button" style="background:transparent;color:#111">←</button><h2 style="font-size:28px;font-weight:850">Offline videos</h2><p id="mokiOfflineStorage" style="color:#666">ဒီ Device ထဲမှာ သိမ်းထားတဲ့ Video များ</p><div id="mokiOfflineList" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></section><section id="mokiRevenuePage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
 <button id="mokiRevenueBack" class="tool-back" type="button">←</button><h2>Moki Wallet &amp; Monetization</h2><p>Preview only · No real payments</p>
 <div class="tool-card" style="padding:16px"><p>Moki Coins · Test Wallet</p><h2 id="mokiRevenueCoins">0</h2><p>ဒီလက်ကျန်သည် စမ်းသပ် Coins သာဖြစ်ပြီး ငွေသားမဟုတ်ပါ။</p><button id="mokiCoinRefresh" type="button">Refresh Coin Balance</button></div>
+<div class="tool-card" style="padding:16px"><h3>Moki Paid Coins · Real Payment</h3><p>ငွေအစစ်ဝယ်ယူမှုကို CHIP production approval ပြည့်စုံမှသာ ဖွင့်ပေးမည်။ Test Coins နှင့် သီးခြားစာရင်းဖြစ်သည်။</p><p>Paid Coin Balance</p><h2 id="mokiPaidCoinBalance">0</h2><div id="mokiPaidCoinPackages" style="display:grid;gap:10px"><p>Loading paid coin store…</p></div><p id="mokiPaidCoinStatus" aria-live="polite"></p><button id="mokiPaidCoinRefresh" type="button">Refresh Paid Coin Balance</button></div>
 <div class="tool-card" style="padding:16px"><h3>Revenue simulator</h3><label>Monthly purchases <input id="mokiRevenueSales" type="number" min="0" max="1000000" value="100"></label><label>Average purchase (RM) <input id="mokiRevenuePrice" type="number" min="0" max="100000" step="0.01" value="5"></label><label>Platform share (%) <input id="mokiRevenueShare" type="number" min="0" max="100" value="20"></label><p>Estimated gross platform share</p><h2 id="mokiRevenueEstimate">RM 100.00</h2><small>Illustrative only. Excludes fees, refunds, taxes and operating costs.</small></div>
 <div class="tool-card" style="padding:16px"><h3>Buy Moki Coins · CHIP Collect Test Mode</h3><p>CHIP Collect Sandbox စမ်းသပ်ငွေပေးချေမှုသာဖြစ်သည်။ Live ငွေမကောက်ခံပါ။</p><div style="display:grid;gap:10px"><button class="secondary" data-moki-coin-package="starter_500" type="button">RM 5.00 · 500 Coins</button><button class="secondary" data-moki-coin-package="value_1100" type="button">RM 10.00 · 1,100 Coins</button><button class="secondary" data-moki-coin-package="pro_2800" type="button">RM 25.00 · 2,800 Coins</button></div><p id="mokiTestPaymentStatus" aria-live="polite"></p><button id="mokiTestVerify" type="button">Verify returned payment</button><h3>Coin purchase history</h3><button id="mokiPaymentRefresh" type="button">Refresh history</button><div id="mokiPaymentHistory" aria-live="polite">Select Refresh history.</div></div><div class="tool-card" style="padding:16px"><h3>Monetization center</h3><p>Proposed services · Not available for real purchases yet.</p><div style="display:grid;gap:12px"><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Coins</strong><p>Virtual gifts balance</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>LIVE Gifts</strong><p>Support a live creator</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Video Gifts</strong><p>Support a video creator</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Promote</strong><p>Paid video promotion</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>VIP</strong><p>Monthly membership</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Sponsored Ads</strong><p>Business advertising</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Moki Shop</strong><p>Sales commission</p><small>Not enabled</small></div><div style="border-bottom:1px solid #ddd;padding:10px 0"><strong>Creator Earnings</strong><p>Verified earnings and payout history</p><small>Not enabled</small></div></div><p>Creator payouts, cash withdrawals and real coin purchases remain disabled until payment verification, refunds, accounting and payout eligibility are implemented.</p></div></section>
 <section id="mokiStudioPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
@@ -1363,6 +1364,45 @@ async function loadMokiSettings(){if(!user)return;const {data,error}=await clien
 async function saveMokiSettings(){if(!user){alert('အရင် Login ဝင်ပါ။');return}const preferences={private_account:$('mokiPrivateAccount').checked,live_comments:$('mokiLiveComments').checked,push_notifications:$('mokiPushEnabled').checked,personalized_content:$('mokiPersonalizedContent').checked};const {error}=await client.from('moki_user_settings').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error){alert('Settings သိမ်းမရပါ: '+error.message);return}const status=$('mokiSettingsStatus');if(status)status.textContent='Saved'}
 async function loadMokiCloseFriends(){if(!user)return;const {data,error}=await client.from('moki_close_friends').select('friend_id,created_at').eq('user_id',user.id).order('created_at',{ascending:false});if(error){$('mokiCloseFriendList').textContent='စာရင်းဖတ်မရပါ: '+error.message;return}const ids=(data||[]).map(x=>x.friend_id);$('mokiCloseFriendsCount').textContent=ids.length+' ›';if(!ids.length){$('mokiCloseFriendList').innerHTML='<p class="tool-note">Close Friends မထည့်ရသေးပါ။</p>';return}const {data:profiles,error:pe}=await client.from('profiles').select('id,username,display_name').in('id',ids);if(pe){$('mokiCloseFriendList').textContent=pe.message;return}$('mokiCloseFriendList').innerHTML='';(profiles||[]).forEach(p=>{const row=document.createElement('div');row.className='tool-row';const name=document.createElement('span');name.textContent=p.display_name||p.username||'Moki member';const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Remove';remove.onclick=async()=>{const {error}=await client.from('moki_close_friends').delete().eq('user_id',user.id).eq('friend_id',p.id);if(error)alert(error.message);else void loadMokiCloseFriends()};row.append(name,remove);$('mokiCloseFriendList').append(row)})}
 async function searchMokiCloseFriends(value){const q=value.trim().replace(/^@/,'');const host=$('mokiCloseFriendResults');host.innerHTML='';if(q.length<2){host.textContent='Username အနည်းဆုံး ၂ လုံး ရိုက်ပါ။';return}const {data,error}=await client.from('profiles').select('id,username,display_name').ilike('username','%'+q+'%').neq('id',user.id).limit(8);if(error){host.textContent='ရှာမရပါ: '+error.message;return}if(!data?.length){host.textContent='မတွေ့ပါ။';return}data.forEach(p=>{const row=document.createElement('div');row.className='tool-row';const name=document.createElement('span');name.textContent=(p.display_name||p.username)+' @'+p.username;const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='Add';add.onclick=async()=>{const {error}=await client.from('moki_close_friends').insert({user_id:user.id,friend_id:p.id});if(error){if(error.code==='23505')alert('ပြီးသားဖြစ်ပါတယ်။');else alert(error.message)}else{add.textContent='Added';add.disabled=true;void loadMokiCloseFriends()}};row.append(name,add);host.append(row)})}
+async function loadMokiPaidCoinStore(){
+ const uid=user?.id,host=$('mokiPaidCoinPackages'),status=$('mokiPaidCoinStatus');
+ if(!uid){host.textContent='Sign in required';$('mokiPaidCoinBalance').textContent='0';return}
+ host.textContent='Loading paid coin store…';
+ try{
+  const {data,error}=await client.rpc('moki_get_paid_coin_store');
+  if(user?.id!==uid)return;if(error)throw error;
+  const wallet=data?.wallet||{};$('mokiPaidCoinBalance').textContent=Number(wallet.balance_coins||0).toLocaleString('en-MY');
+  host.replaceChildren();
+  if(!data?.enabled){host.textContent='Real-money purchases are locked until Moki payment, merchant, business-model and webhook approvals are complete.';return}
+  const packages=data?.packages||[];
+  if(!packages.length){host.textContent='No paid coin packages have been activated by Moki Admin yet.';return}
+  packages.forEach(pkg=>{
+   const b=document.createElement('button');b.type='button';b.className='secondary';
+   b.textContent='RM '+(Number(pkg.amount_minor)/100).toFixed(2)+' · '+Number(pkg.coins).toLocaleString('en-MY')+' Coins';
+   b.onclick=async()=>{
+    if(user?.id!==uid||b.disabled)return;b.disabled=true;status.textContent='Opening secure CHIP production checkout…';
+    try{
+     const {data:checkout,error:checkoutError}=await client.functions.invoke('moki-chip-collect-live-checkout',{body:{package_code:pkg.package_code}});
+     if(user?.id!==uid)return;
+     if(checkoutError||checkout?.mode!=='production'||typeof checkout.checkout_url!=='string'||!checkout.checkout_url.startsWith('https://gate.chip-in.asia/'))throw Error('Live checkout unavailable');
+     sessionStorage.setItem('moki_paid_coin_intent_id',checkout.intent_id);
+     location.assign(checkout.checkout_url);
+    }catch(e){if(user?.id===uid)status.textContent='Live checkout unavailable. Moki real-money approval or CHIP production credentials are incomplete.'}
+    finally{b.disabled=false}
+   };
+   host.append(b);
+  });
+ }catch(e){if(user?.id===uid)host.textContent='Paid coin store could not load: '+(e.message||'Please retry')}
+}
+$('mokiPaidCoinRefresh').onclick=()=>void loadMokiPaidCoinStore();
+const paidReturn=new URL(location.href);
+if(paidReturn.searchParams.get('moki_checkout')==='chip_live_success'){
+ $('mokiPaidCoinStatus').textContent='CHIP payment return received. Verifying the server-confirmed wallet credit…';
+ void loadMokiPaidCoinStore();
+}
+if(paidReturn.searchParams.get('moki_checkout')==='chip_live_failure'){
+ $('mokiPaidCoinStatus').textContent='Payment was not confirmed. No paid coins were added.';
+}
 document.querySelectorAll('[data-moki-coin-package]').forEach(button=>button.addEventListener('click',async()=>{
  const uid=user?.id,code=button.dataset.mokiCoinPackage,status=$('mokiTestPaymentStatus');
  if(!uid||button.disabled)return;
