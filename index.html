@@ -845,7 +845,12 @@ async function loadNotifications(){
 }
 async function registerMokiServiceWorker(){
  if(!('serviceWorker' in navigator)||!window.isSecureContext)return null;
- try{mokiServiceWorkerRegistration=await navigator.serviceWorker.register('./sw.js');return mokiServiceWorkerRegistration}catch(e){console.warn('Moki service worker:',e);return null}
+ try{
+  mokiServiceWorkerRegistration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+  // Check for a newer worker on each app startup instead of relying on the browser's script cache.
+  await mokiServiceWorkerRegistration.update().catch(e=>console.warn('Moki service worker update check:',e));
+  return mokiServiceWorkerRegistration;
+ }catch(e){console.warn('Moki service worker:',e);return null}
 }
 async function showMokiBrowserNotification(row){
  if(!row||!('Notification' in window)||Notification.permission!=='granted'||document.visibilityState==='visible')return;
