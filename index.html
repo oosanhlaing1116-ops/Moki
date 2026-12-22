@@ -1421,11 +1421,10 @@ $('publish').onclick=async()=>{
  if(!file&&!content)return say('postMsg','စာသား၊ ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံတစ်ခု ထည့်ပါ။','error');
  if(!navigator.onLine)return say('postMsg','အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ Post မတင်ရသေးပါ။ ပြန်ချိတ်ဆက်ပြီး ထပ်စမ်းပါ။','error');
  $('publish').disabled=true;say('postMsg','Posting…');
- let uploadedPath=null;
+ let uploadedPath=null,coverPath=null;
  try{
   const type=file?.type||null;
   if(file){validateMokiPostFile(file);const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'upload';uploadedPath=user.id+'/'+crypto.randomUUID()+'-'+safeName;await uploadMokiVideo(file,uploadedPath);}
-  let coverPath=null;
   if(mokiCoverBlob&&type?.startsWith('video/')){coverPath=user.id+'/'+crypto.randomUUID()+'-cover.jpg';const coverUpload=await client.storage.from('moki-media').upload(coverPath,mokiCoverBlob,{contentType:'image/jpeg',upsert:false});if(coverUpload.error)throw coverUpload.error}
   const r=await client.from('posts').insert({user_id:user.id,content,media_url:uploadedPath,media_type:type,cover_url:coverPath});
   if(r.error)throw r.error;
