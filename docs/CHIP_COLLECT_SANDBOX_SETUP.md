@@ -23,7 +23,7 @@ Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 
 The callback URL is:
 
-`https://<project-ref>.supabase.co/functions/v1/moki-chip-collect-webhook`
+`https://mhwhsncmzywoseanngsi.supabase.co/functions/v1/moki-chip-collect-webhook`
 
 The checkout function registers this URL as CHIP's `success_callback`.
 
