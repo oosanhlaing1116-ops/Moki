@@ -1152,6 +1152,41 @@ $('watchHistory').onclick=async()=>{
 };
 $('blockedUsers').onclick=async()=>{if(!user)return;const uid=user.id,grid=$('myVideos');grid.textContent='Loading…';const r=await client.from('moki_blocks').select('blocked_id').eq('user_id',uid);if(user?.id!==uid)return;if(r.error){grid.textContent=r.error.message;return}const ids=r.data.map(x=>x.blocked_id);if(!ids.length){grid.textContent='No blocked users';return}const p=await client.from('profiles').select('id,username,display_name').in('id',ids);if(user?.id!==uid)return;grid.replaceChildren();for(const id of ids){const name=p.data?.find(x=>x.id===id);const b=document.createElement('button');b.textContent=(name?.display_name||name?.username||id)+' · Unblock';b.style.aspectRatio='auto';b.onclick=async()=>{if(user?.id!==uid)return;const d=await client.from('moki_blocks').delete().eq('user_id',uid).eq('blocked_id',id);if(d.error)alert(d.error.message);else $('blockedUsers').click()};grid.append(b)}};
 const adminButton=document.createElement('button');adminButton.textContent='Admin Dashboard';$('blockedUsers').after(adminButton);const accountButton=document.createElement('button');accountButton.textContent='Manage Accounts';adminButton.after(accountButton);
+const pushDevicesButton=document.createElement('button');pushDevicesButton.textContent='Push Devices';accountButton.after(pushDevicesButton);
+pushDevicesButton.onclick=async()=>{
+ if(!user)return;
+ const uid=user.id;
+ const access=await client.from('moki_admins').select('user_id').eq('user_id',uid).maybeSingle();
+ if(user?.id!==uid)return;
+ if(access.error||!access.data){alert('Admin access only');return}
+ const grid=$('myVideos');grid.textContent='Push devices စစ်ဆေးနေသည်…';
+ const r=await client.from('moki_push_subscriptions').select('user_id,created_at,updated_at').order('updated_at',{ascending:false}).limit(500);
+ if(user?.id!==uid)return;
+ grid.replaceChildren();
+ if(r.error){grid.textContent='Push Device ဖတ်မရပါ: '+r.error.message;return}
+ const rows=r.data||[];
+ const counts=new Map();
+ for(const row of rows){const current=counts.get(row.user_id)||{count:0,last:row.updated_at||row.created_at};current.count++;if(row.updated_at&&(!current.last||row.updated_at>current.last))current.last=row.updated_at;counts.set(row.user_id,current)}
+ const ids=[...counts.keys()];
+ const p=ids.length?await client.from('profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
+ if(user?.id!==uid)return;
+ if(p.error){grid.textContent='Profile အချက်အလက်ဖတ်မရပါ: '+p.error.message;return}
+ const names=new Map((p.data||[]).map(x=>[x.id,x]));
+ const summary=document.createElement('div');summary.className='card';summary.style.gridColumn='1 / -1';
+ const heading=document.createElement('b');heading.textContent='Push Notification Devices';
+ const total=document.createElement('p');total.textContent='Registered devices: '+rows.length+' · Accounts with devices: '+counts.size;
+ const note=document.createElement('small');note.className='muted';note.textContent='လုံခြုံရေးအတွက် Subscription Endpoint နှင့် Key များကို မပြသပါ။';
+ summary.append(heading,total,note);grid.append(summary);
+ if(!rows.length){const empty=document.createElement('div');empty.className='card muted';empty.style.gridColumn='1 / -1';empty.textContent='Device မှတ်ပုံတင်ထားသူ မရှိသေးပါ။';grid.append(empty);return}
+ for(const [id,item] of counts){
+  const profile=names.get(id)||{};
+  const box=document.createElement('div');box.className='card';box.style.gridColumn='1 / -1';
+  const title=document.createElement('b');title.textContent=(profile.display_name||profile.username||'Moki user')+(profile.username?' (@'+profile.username+')':'');
+  const detail=document.createElement('p');detail.textContent='Devices: '+item.count+' · Last registered: '+(item.last?new Date(item.last).toLocaleString():'Unknown');
+  box.append(title,detail);grid.append(box);
+ }
+ const refresh=document.createElement('button');refresh.className='secondary';refresh.textContent='Refresh Push Devices';refresh.onclick=()=>pushDevicesButton.click();grid.prepend(refresh);
+};
 accountButton.onclick=async()=>{
  if(!user)return;
  const uid=user.id;
