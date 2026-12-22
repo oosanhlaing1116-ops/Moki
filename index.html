@@ -371,6 +371,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   </div>
   <p id="mokiPayoutProfileStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Payout verification has not started.</p>
   <div id="mokiCreatorPayoutProfileHistory" style="font-size:12px;color:#666;margin:8px 0">Profile activity history will appear here.</div>
+  <section id="mokiCreatorPayoutOnboarding" aria-live="polite" style="border:1px solid #e5e5e5;border-radius:12px;padding:12px;margin:12px 0;background:#fff"><h3 style="margin:0 0 6px;font-size:15px">Payout onboarding progress</h3><p style="font-size:12px;color:#777;margin:0">Progress is based on your saved profile, document reviews and provider status.</p><div id="mokiCreatorPayoutOnboardingSteps" style="margin-top:10px;font-size:12px;color:#333">Loading your progress…</div><p id="mokiCreatorPayoutOnboardingSummary" style="font-size:12px;color:#666;margin:10px 0 0">Withdrawals remain locked until all required approvals are complete.</p></section>
   <p id="mokiPayoutProfileProvider" style="font-size:12px;color:#777">Payment provider: not selected · Withdrawals disabled</p>
   <hr style="border:0;border-top:1px solid #eee;margin:16px 0">
   <h3>Verify Malaysian bank account · CHIP Send</h3>
@@ -1166,6 +1167,32 @@ async function loadMokiPayoutAuditHistory(){
   renderMokiPayoutAuditHistory();
  }catch(e){if(user?.id===uid)host.textContent='Unable to load payout audit history: '+(e.message||'Unknown error')}
 }
+async function loadMokiCreatorPayoutOnboardingProgress(){
+ const uid=user?.id,host=$('mokiCreatorPayoutOnboardingSteps'),summary=$('mokiCreatorPayoutOnboardingSummary');
+ if(!uid||!host)return;
+ host.textContent='Loading your progress…';
+ try{
+  const {data,error}=await client.rpc('moki_creator_get_payout_onboarding_progress');
+  if(error)throw error;if(user?.id!==uid)return;
+  const result=data||{},steps=Array.isArray(result.steps)?result.steps:[];
+  host.replaceChildren();
+  if(!steps.length){host.textContent='No onboarding progress is available yet.';return}
+  const statusText={complete:'Complete',in_review:'In review',action_required:'Action needed',locked:'Locked',not_applicable:'Not required'};
+  steps.forEach(step=>{
+   const row=document.createElement('div');
+   row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 0;border-bottom:1px solid #eee;align-items:start';
+   const left=document.createElement('div');
+   const label=document.createElement('strong');label.textContent=String(step.label||step.code||'Step');
+   const detail=document.createElement('div');detail.style.cssText='color:#777;margin-top:3px;line-height:1.4';detail.textContent=String(step.detail||'');
+   left.append(label,detail);
+   const state=document.createElement('span');state.style.cssText='white-space:nowrap;font-size:11px;color:#555';state.textContent=statusText[step.status]||String(step.status||'Pending');
+   row.append(left,state);host.append(row);
+  });
+  if(summary)summary.textContent=result.payout_eligible
+   ?'All current checks are complete. Withdrawal requests are still subject to Moki payout controls.'
+   :'Withdrawals are locked. Complete the required creator steps and wait for Moki and payment-provider approvals.';
+ }catch(e){if(user?.id===uid)host.textContent='Unable to load payout progress: '+(e.message||'Unknown error')}
+}
 async function loadMokiCreatorDocumentList(){
  const uid=user?.id,host=$('mokiCreatorDocumentList');if(!uid||!host)return;
  try{
@@ -1175,8 +1202,9 @@ async function loadMokiCreatorDocumentList(){
   if(statusHost)statusHost.textContent='Identity: '+String(status.identity_status||'not_started')+(status.creator_type==='business'?' · Business: '+String(status.business_status||'not_started'):'')+' · Provider KYC: '+String(status.provider_verification_status||'not_started')+' · Withdrawals: '+(status.payouts_enabled?'enabled':'disabled');
   const data=documents.data;
   host.replaceChildren();const rows=Array.isArray(data)?data:[];
-  if(!rows.length){host.textContent='No documents uploaded.';return}
+  if(!rows.length){host.textContent='No documents uploaded.';await loadMokiCreatorPayoutOnboardingProgress();return}
   rows.forEach(row=>{const line=document.createElement('p');line.style.cssText='padding:7px 0;border-bottom:1px solid #eee';line.textContent=String(row.document_type).replaceAll('_',' ')+' · '+row.review_status+' · '+new Date(row.uploaded_at).toLocaleString('en-MY');host.append(line)});
+  await loadMokiCreatorPayoutOnboardingProgress();
  }catch(e){if(user?.id===uid)host.textContent='Document list unavailable: '+e.message}
 }
 async function uploadMokiCreatorVerificationDocument(){
@@ -1565,6 +1593,7 @@ async function loadMokiPayoutProfile(){
    await loadMokiPayoutSummary();
   }
   await loadMokiCreatorPayoutProfileHistory();
+  await loadMokiCreatorPayoutOnboardingProgress();
  }catch(e){if(user?.id===uid)status.textContent='Unable to load payout profile: '+e.message}
 }
 async function saveMokiPayoutProfile(){
