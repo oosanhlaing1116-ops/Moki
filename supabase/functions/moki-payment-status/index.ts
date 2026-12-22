@@ -17,6 +17,16 @@ Deno.serve(async (req) => {
  if(!result.ok)return reply(404,{error:"Session unavailable"});
  const session=await result.json();
  if(session.client_reference_id!==user.id||session.metadata?.user_id!==user.id||session.metadata?.product!=="promote_test"||session.livemode!==false||session.currency!=="myr"||session.amount_total!==500)return reply(404,{error:"Session unavailable"});
- return reply(200,{test:true,paid:session.status==="complete"&&session.payment_status==="paid",amount_minor:500,currency:"myr",status:session.status});
+ const paid=session.status==="complete"&&session.payment_status==="paid";
+ if(paid){
+ const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!service)return reply(503,{error:"Test ledger not configured"});
+ const saved=await fetch(base+"/rest/v1/moki_test_payments?on_conflict=session_id",{
+ method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",Prefer:"resolution=ignore-duplicates,return=minimal"},
+ body:JSON.stringify({session_id:id,user_id:user.id,product:"promote_test",amount_minor:500,currency:"myr"})
+ });
+ if(!saved.ok)return reply(503,{error:"Payment verified but ledger unavailable; retry verification"});
+ }
+ return reply(200,{test:true,paid,recorded:paid,amount_minor:500,currency:"myr",status:session.status});
  }catch{return reply(502,{error:"Verification unavailable"});}
 });
