@@ -43,7 +43,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null,followRealtimeChannel=null,friendRealtimeChannel=null,friendRealtimeRefreshTimer=null;const mokiOnlineUsers=new Set();
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null,accountStatusChannel=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null,followRealtimeChannel=null,friendRealtimeChannel=null,friendRealtimeRefreshTimer=null;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=50*1024*1024;
@@ -135,9 +135,47 @@ async function ensureProfile(u){
  const row={id:u.id,username:base+'_'+u.id.slice(0,4),display_name:u.user_metadata?.full_name||u.user_metadata?.name||base,avatar_url:u.user_metadata?.avatar_url||null,coins:0};
  const ins=await client.from('profiles').insert(row).select().single();if(ins.error)throw ins.error;profile=ins.data;
 }
+function stopMokiAccountStatus(){
+ if(accountStatusChannel){void client.removeChannel(accountStatusChannel);accountStatusChannel=null}
+}
+function showMokiSuspendedAccount(uid,row){
+ if(user?.id!==uid)return;
+ profile={...(profile||{}),...(row||{}),account_status:'suspended'};
+ startingUserId=uid;authReady=true;
+ if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
+ if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}
+ mokiNewFeedPosts=0;
+ if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
+ if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
+ if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}
+ if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
+ if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
+ stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
+ activeChat=null;chatRevision++;
+ $('app').classList.add('hidden');$('auth').classList.add('hidden');$('suspended').classList.remove('hidden');
+ $('logout').classList.remove('hidden');
+ $('suspensionReason').textContent=profile.suspension_reason?'အကြောင်းပြချက်: '+profile.suspension_reason:'အကြောင်းပြချက် မဖော်ပြထားပါ။';
+}
+function subscribeMokiAccountStatus(uid){
+ if(!uid||user?.id!==uid)return;
+ stopMokiAccountStatus();
+ const channel=client.channel('moki-account-status-'+uid);
+ accountStatusChannel=channel;
+ channel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'profiles',filter:'id=eq.'+uid},payload=>{
+  if(user?.id!==uid)return;
+  const next=payload?.new;
+  if(next?.account_status==='suspended'){
+   showMokiSuspendedAccount(uid,next);
+  }else if(next?.account_status==='active'&&profile?.account_status==='suspended'){
+   profile=next;startingUserId=null;void start(user);
+  }
+ });
+ channel.subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki account status realtime:',status)});
+}
 async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
+  stopMokiAccountStatus();
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
   if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
@@ -148,9 +186,15 @@ async function start(u){
   return;
  }
  if(startingUserId===u.id){
-  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
+  if(profile?.account_status==='suspended'){
+   $('app').classList.add('hidden');$('auth').classList.add('hidden');$('suspended').classList.remove('hidden');
+   $('logout').classList.remove('hidden');
+  }else{
+   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
+  }
   return;
  }
+ stopMokiAccountStatus();
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
@@ -164,6 +208,7 @@ async function start(u){
  if(user?.id!==u.id)return;
  try{
   await ensureProfile(u);
+  subscribeMokiAccountStatus(u.id);
   if(profile?.account_status==='suspended'){
    $('app').classList.add('hidden');
    $('auth').classList.add('hidden');
