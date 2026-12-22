@@ -3845,7 +3845,7 @@ adminButton.onclick=async()=>{
   wrap.append(input);policyBox.append(wrap);feeInputs[key]=input;
  });
  const policyStatus=document.createElement('p');policyStatus.setAttribute('aria-live','polite');policyBox.append(policyStatus);
- async function saveCommissionPolicy(enable){
+ async function saveCommissionPolicy(enable,trigger){
   if(user?.id!==uid)return;
   const values={};
   for(const [,key] of feeFields){
@@ -3856,7 +3856,7 @@ adminButton.onclick=async()=>{
    values[key]=n;
   }
   if(enable&&!confirm('Enable real-money commission charging? This requires all payment approvals and completed transaction integration.'))return;
-  const saveButton=enableButton;saveButton.disabled=true;policyStatus.textContent='Saving policy…';
+  trigger.disabled=true;policyStatus.textContent='Saving policy…';
   try{
    const {data:result,error:saveError}=await client.rpc('moki_admin_set_commission_policy',{
     p_coin_purchase_fee_bps:values.coin_purchase_fee_bps,
@@ -3870,12 +3870,12 @@ adminButton.onclick=async()=>{
    policyStatus.textContent=enable?'Policy enabled.':'Rates saved; commission charging remains disabled.';
    await adminButton.onclick();
   }catch(e){if(user?.id===uid)policyStatus.textContent='Policy not changed: '+(e.message||'Unknown error')}
-  finally{saveButton.disabled=false}
+  finally{trigger.disabled=false}
  }
  const saveButton=document.createElement('button');saveButton.type='button';saveButton.textContent='Save rates · keep disabled';
- saveButton.onclick=()=>void saveCommissionPolicy(false);policyBox.append(saveButton);
+ saveButton.onclick=()=>void saveCommissionPolicy(false,saveButton);policyBox.append(saveButton);
  const enableButton=document.createElement('button');enableButton.type='button';enableButton.className='secondary';enableButton.textContent='Enable commission policy';
- enableButton.style.marginLeft='8px';enableButton.onclick=()=>void saveCommissionPolicy(true);policyBox.append(enableButton);
+ enableButton.style.marginLeft='8px';enableButton.onclick=()=>void saveCommissionPolicy(true,enableButton);policyBox.append(enableButton);
  grid.append(policyBox);
  const payoutSummary=data?.creator_payout_summary||{};
  card('Creator Payout Overview',[
