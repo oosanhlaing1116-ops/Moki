@@ -3888,7 +3888,7 @@ adminButton.onclick=async()=>{
  ]);
  const policyBox=document.createElement('section');policyBox.className='card';policyBox.style.gridColumn='1 / -1';
  const policyTitle=document.createElement('h3');policyTitle.textContent='Commission Policy Settings';policyBox.append(policyTitle);
- const policyHelp=document.createElement('p');policyHelp.textContent='Enter fee rates as basis points (100 = 1%). Blank means not configured. Saving rates keeps charging disabled; enabling is blocked until platform approvals are complete.';policyBox.append(policyHelp);
+ const policyHelp=document.createElement('p');policyHelp.textContent='Enter fee rates as basis points (100 = 1%). Blank means not configured. Saving rates keeps charging disabled. Video Gift and Creator Payout fees must stay at 0 until those settlement flows are implemented; enabling is blocked until platform approvals are complete.';policyBox.append(policyHelp);
  const feeFields=[
   ['Coin purchase fee (bps)','coin_purchase_fee_bps'],
   ['LIVE gift fee (bps)','live_gift_fee_bps'],
