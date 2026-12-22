@@ -68,10 +68,15 @@ async function uploadMokiVideo(file,path,bucketName='moki-media',statusId='postM
    uploadDataDuringCreation:true,
    removeFingerprintOnSuccess:true,
    metadata:{bucketName,objectName:path,contentType:file.type,cacheControl:'3600'},
-   onError:reject,
+   onError:error=>{
+    // Stop the failed resumable session so a broken upload is not left running.
+    try{const stopped=upload.abort(true);if(stopped?.catch)stopped.catch(cleanupError=>console.warn('TUS abort cleanup:',cleanupError))}catch(cleanupError){console.warn('TUS abort cleanup:',cleanupError)}
+    reject(error);
+   },
    onProgress:(sent,total)=>say(statusId,'Upload လုပ်နေသည်… '+Math.round(sent/total*100)+'%'),
    onSuccess:()=>resolve()
   });
+  if(!navigator.onLine){reject(Error('အင်တာနက်ချိတ်ဆက်မှု မရှိပါ။ အင်တာနက်ပြန်ရပြီး ထပ်စမ်းပါ။'));return}
   upload.start();
  });
 }
