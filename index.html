@@ -248,7 +248,7 @@ async function start(u){
   if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
-  user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
+  user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;mokiRealtimeIssues.clear();$('mokiRealtimeStatus').hidden=true;$('mokiRealtimeStatus').textContent='';
   $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
   return;
@@ -267,6 +267,7 @@ async function start(u){
  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
+ mokiRealtimeIssues.clear();$('mokiRealtimeStatus').hidden=true;$('mokiRealtimeStatus').textContent='';
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
