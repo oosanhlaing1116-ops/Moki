@@ -82,6 +82,40 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 #chatArea{padding:12px}
 #inboxSearch:active,#inboxFriends:active{opacity:.7}
 
+
+/* Full-screen TikTok-style Moki camera creator */
+#mokiCameraStudio{position:fixed;z-index:80;inset:0;background:#000;color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 0 calc(env(safe-area-inset-bottom) + 8px);overflow:auto}
+.camera-top{height:62px;flex:0 0 62px;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.camera-top button{background:transparent;color:#fff;font-size:34px;padding:5px}
+.camera-top #cameraSound{font-size:16px;font-weight:800;background:#222;border-radius:28px;padding:12px 22px}
+.camera-stage{position:relative;flex:1;min-height:320px;max-height:calc(100dvh - 300px);margin:4px 0 0;border-radius:28px;overflow:hidden;background:#222;display:grid;place-items:center}
+#cameraLive,#cameraPhotoPreview,#cameraVideoPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#cameraStartHint{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:24px;color:#fff}
+#cameraStartHint>div{font-size:48px}#cameraStartHint small{color:#ddd}
+#cameraStartHint button{background:#fff;color:#111;border-radius:24px;padding:12px 22px;font-weight:800}
+#cameraStartHint button+button{background:#333;color:#fff}
+.camera-tools{position:absolute;z-index:3;right:12px;top:12px;display:flex;flex-direction:column;gap:12px}
+.camera-tools button{width:42px;height:42px;border-radius:50%;background:#0005;color:#fff;font-size:25px}
+#cameraDuration{position:absolute;z-index:4;bottom:12px;left:8px;right:8px;display:flex;justify-content:center;align-items:center;gap:clamp(8px,2.6vw,18px)}
+#cameraDuration button{background:transparent;color:#fff;padding:8px 9px;font-weight:800;font-size:14px;white-space:nowrap}
+#cameraDuration button.active{background:#fff;color:#111;border-radius:22px}
+.camera-bottom{height:118px;flex:0 0 118px;display:flex;align-items:center;justify-content:center;gap:24px;position:relative}
+#cameraRecent{position:absolute;left:22px;background:#333;color:#fff;width:54px;height:54px;border-radius:12px}
+#cameraCapture{width:82px;height:82px;border:5px double #fff;border-radius:50%;background:transparent;display:grid;place-items:center}
+#cameraCapture span{width:62px;height:62px;border-radius:50%;background:#fff}
+#cameraCapture.recording span{background:#f34;border-radius:12px;width:30px;height:30px}
+#cameraFilterDots{position:absolute;right:18px;display:flex;gap:8px}
+#cameraFilterDots button{width:44px;height:44px;border-radius:50%;background:#444;color:#fff}
+#cameraRetake,#cameraUse{background:#333;color:#fff;padding:10px 14px;border-radius:22px}
+.camera-modes{height:54px;display:flex;justify-content:center;align-items:center;gap:34px}
+.camera-modes button{background:transparent;color:#888;font-size:15px;font-weight:850}
+.camera-modes button.active{color:#fff}
+#cameraStatus{min-height:20px;text-align:center;color:#ddd;font-size:12px;margin:0 12px}
+#cameraCaption{display:none;margin:4px 16px;background:#171717;color:#fff;border:1px solid #555;border-radius:12px;padding:10px}
+#cameraPublish{display:none;margin:6px 16px 12px;background:#fff;color:#111;border-radius:24px;padding:13px;font-weight:850}
+#mokiCameraStudio.ready #cameraCaption,#mokiCameraStudio.ready #cameraPublish{display:block}
+#uploadLegacy{display:none!important}
+
 </style>
 </head>
 <body>
@@ -106,7 +140,31 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 <div id="app" class="hidden">
 <nav class="tabs"><button data-tab="feed" class="active"><b>⌂</b>Home</button><button data-tab="shop"><b>▢</b>Shop</button><button data-tab="upload"><b>＋</b>Create</button><button data-tab="chat"><b>▣</b>Inbox <span id="chatBadge" class="badge hidden"></span></button><button data-tab="profile"><b>♙</b>Profile</button></nav>
 <section id="feed" class="tab">
-<div id="feedbar"><div class="feed-categories"><button id="drama" type="button">Drama</button><button id="community" type="button">Community</button><button id="following">Following</button><button id="friendsFeed" type="button">Friends</button><button id="foryou" class="active">For You</button><button id="feedSearch" type="button" aria-label="Search">⌕</button></div><button id="soundToggle" aria-pressed="false" title="ဗီဒီယိုအသံ ဖွင့်/ပိတ်">🔇</button></div><div id="posts"><div class="card">Loading…</div></div></section><section id="upload" class="tab hidden"><div class="card"><h3>Create post</h3><p class="muted">ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံ မျှဝေပါ · ဗီဒီယို 50MB / ဓာတ်ပုံ 10MB အထိ</p><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><label>Record video<input id="recordVideo" type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment"></label><video id="previewVideo" controls playsinline style="width:100%;max-height:320px" hidden></video><img id="previewImage" alt="Photo preview" style="width:100%;max-height:320px;object-fit:contain;border-radius:12px" hidden><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
+<div id="feedbar"><div class="feed-categories"><button id="drama" type="button">Drama</button><button id="community" type="button">Community</button><button id="following">Following</button><button id="friendsFeed" type="button">Friends</button><button id="foryou" class="active">For You</button><button id="feedSearch" type="button" aria-label="Search">⌕</button></div><button id="soundToggle" aria-pressed="false" title="ဗီဒီယိုအသံ ဖွင့်/ပိတ်">🔇</button></div><div id="posts"><div class="card">Loading…</div></div></section><section id="upload" class="tab hidden">
+<div id="mokiCameraStudio">
+ <header class="camera-top"><button id="cameraClose" aria-label="Close">×</button><button id="cameraSound">♫ Add sound</button><button id="cameraFlip" aria-label="Switch camera">⟳</button></header>
+ <div class="camera-stage" id="cameraStage">
+  <video id="cameraLive" autoplay muted playsinline hidden></video>
+  <img id="cameraPhotoPreview" alt="Photo preview" hidden>
+  <video id="cameraVideoPreview" playsinline controls hidden></video>
+  <div id="cameraStartHint"><div>▣</div><b>Camera ဖွင့်ရန် နှိပ်ပါ</b><small>ဓာတ်ပုံ၊ ဗီဒီယို ရိုက်ကူးနိုင်ပါတယ်</small><button id="cameraStart">Open Camera</button><button id="cameraGallery">Upload from device</button></div>
+  <div class="camera-tools"><button id="cameraFlash" title="Flash">ϟ</button><button id="cameraTimer" title="Timer">◷</button><button id="cameraLayout" title="Layout">▦</button><button id="cameraEffects" title="Effects">✧</button><button id="cameraMore" title="More">▤</button><button id="cameraToolsDown">⌄</button></div>
+  <div id="cameraDuration"><button data-duration="600" type="button">10m</button><button data-duration="60" type="button">60s</button><button data-duration="15" type="button" class="active">15s</button><button data-mode="photo" type="button">PHOTO</button><button data-mode="text" type="button">TEXT</button></div>
+ </div>
+ <div class="camera-bottom">
+  <button id="cameraRecent" aria-label="Recent media">▧</button>
+  <button id="cameraCapture" aria-label="Take photo or record"><span></span></button>
+  <button id="cameraRetake" hidden>Retake</button>
+  <button id="cameraUse" hidden>Use</button>
+  <div id="cameraFilterDots"><button type="button" aria-label="Filter 1">◉</button><button type="button" aria-label="Filter 2">◉</button></div>
+ </div>
+ <div class="camera-modes"><button class="active" data-bottom-mode="camera">CAMERA</button><button data-bottom-mode="create">CREATE</button><button data-bottom-mode="live">LIVE</button></div>
+ <p id="cameraStatus" role="status"></p>
+ <textarea id="cameraCaption" placeholder="Add a caption..." rows="2"></textarea>
+ <button id="cameraPublish" disabled>Next</button>
+</div>
+<input id="cameraGalleryInput" type="file" accept="video/*,image/*" hidden>
+</section><section id="uploadLegacy" class="tab hidden"><div class="card"><h3>Create post</h3><p class="muted">ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံ မျှဝေပါ · ဗီဒီယို 50MB / ဓာတ်ပုံ 10MB အထိ</p><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><label>Record video<input id="recordVideo" type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment"></label><video id="previewVideo" controls playsinline style="width:100%;max-height:320px" hidden></video><img id="previewImage" alt="Photo preview" style="width:100%;max-height:320px;object-fit:contain;border-radius:12px" hidden><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
 </section><section id="shop" class="tab hidden"><div class="card" style="margin-top:28px"><h3>Shop</h3><p class="muted">Moki Shop ကို မကြာမီ ဖွင့်လှစ်ပါမည်။</p></div></section><section id="search" class="tab hidden"><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div><button onclick="switchTab('friends')">Friends <span id="friendBadge"></span></button></section><section id="friends" class="tab hidden"><div class="card"><h3>Incoming Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>Sent Friend Requests</h3><div id="outgoingRequests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
 <section id="chat" class="tab hidden">
 <div id="inboxHeader"><button id="inboxFriends" type="button" aria-label="Find friends">♧＋</button><div><h2>Inbox</h2><button id="inboxPresence" type="button"><span></span> Online⌄</button></div><button id="inboxSearch" type="button" aria-label="Search">⌕</button></div>
@@ -812,7 +870,7 @@ function switchTab(name,updateUrl=true,load=true){
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
  if(updateUrl && location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  if(!user||!load)return;
- if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name==='feed')loadFeed();
+ if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name!=='upload')stopMokiCamera();if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
  if(name==='chat'){loadChatPeople();loadMokiCallHistory();void updateChatBadge(user.id);void loadMokiInboxSummary();void loadMokiInboxStoryFriends();updateMokiInboxConnection();}
  if(name==='alerts'){loadNotifications();refreshMokiNotificationPermission();}
@@ -1014,6 +1072,79 @@ window.retryMokiPostMedia=async(id,existingMedia=null)=>{
   if(fb){fb.replaceChildren(document.createTextNode('မီဒီယာကို ဖွင့်မရပါ။ '));const b=document.createElement('button');b.className='secondary';b.type='button';b.textContent='ပြန်စမ်းမယ်';b.onclick=()=>retryMokiPostMedia(id);fb.append(b)}
  }
 };
+
+let mokiCameraStream=null,mokiCameraRecorder=null,mokiCameraChunks=[],mokiCameraBlob=null,mokiCameraKind=null,mokiCameraDuration=15,mokiCameraFacing='environment',mokiCameraTimer=null;
+function stopMokiCamera(){
+ if(mokiCameraRecorder?.state==='recording')mokiCameraRecorder.stop();
+ if(mokiCameraStream){mokiCameraStream.getTracks().forEach(t=>t.stop());mokiCameraStream=null}
+ if($('cameraLive'))$('cameraLive').srcObject=null;
+}
+async function startMokiCamera(){
+ const live=$('cameraLive'),hint=$('cameraStartHint');
+ if(!navigator.mediaDevices?.getUserMedia){$('cameraStatus').textContent='ဒီ Browser မှာ Camera မရနိုင်ပါ။ Upload from device ကိုသုံးပါ။';return}
+ try{
+  stopMokiCamera();
+  mokiCameraStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:mokiCameraFacing},width:{ideal:1080},height:{ideal:1920}}});
+  live.srcObject=mokiCameraStream;live.hidden=false;await live.play();hint.hidden=true;
+  $('cameraStatus').textContent='Camera အသင့်ဖြစ်ပါပြီ။';
+ }catch(e){$('cameraStatus').textContent='Camera ဖွင့်မရပါ: '+(e.name==='NotAllowedError'?'Camera ခွင့်ပြုချက်ပေးပါ။':e.message)+' · Gallery Upload ကိုသုံးနိုင်ပါတယ်။';}
+}
+function setMokiCameraFile(file,kind){
+ if(!file)return;
+ const transfer=new DataTransfer();transfer.items.add(file);$('postFile').files=transfer.files;
+ $('recordVideo').value='';
+ mokiCameraBlob=file;mokiCameraKind=kind;
+ $('cameraLive').hidden=true;$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').hidden=true;
+ const url=URL.createObjectURL(file);
+ if(kind==='photo'){$('cameraPhotoPreview').src=url;$('cameraPhotoPreview').hidden=false}
+ else{$('cameraVideoPreview').src=url;$('cameraVideoPreview').hidden=false}
+ $('cameraStartHint').hidden=true;$('cameraRetake').hidden=false;$('cameraUse').hidden=false;
+ $('cameraCapture').hidden=true;$('cameraPublish').disabled=false;
+ $('mokiCameraStudio').classList.add('ready');$('cameraStatus').textContent='Preview အဆင်သင့်ပါပြီ။ Caption ထည့်ပြီး Next နှိပ်ပါ။';
+}
+$('cameraStart').onclick=()=>void startMokiCamera();
+$('cameraGallery').onclick=()=>$('cameraGalleryInput').click();
+$('cameraRecent').onclick=()=>$('cameraGalleryInput').click();
+$('cameraGalleryInput').onchange=e=>{const file=e.target.files?.[0];if(file)setMokiCameraFile(file,file.type.startsWith('image/')?'photo':'video')};
+$('cameraFlip').onclick=async()=>{mokiCameraFacing=mokiCameraFacing==='environment'?'user':'environment';await startMokiCamera()};
+$('cameraFlash').onclick=async()=>{const track=mokiCameraStream?.getVideoTracks()[0];if(!track)return $('cameraStatus').textContent='Camera မဖွင့်ရသေးပါ။';const caps=track.getCapabilities?.();if(!caps?.torch)return $('cameraStatus').textContent='ဒီစက်မှာ Flash/Torch မရနိုင်ပါ။';try{const on=track.getSettings().torch!==true;await track.applyConstraints({advanced:[{torch:on}]});$('cameraStatus').textContent=on?'Flash ဖွင့်ထားသည်။':'Flash ပိတ်ထားသည်။'}catch(e){$('cameraStatus').textContent='Flash မရနိုင်ပါ။'}};
+$('cameraTimer').onclick=()=>{$('cameraStatus').textContent='Timer မုဒ်: Capture နှိပ်ပြီး 3 စက္ကန့်အကြာ ရိုက်ကူးပါ။';$('cameraTimer').dataset.enabled=$('cameraTimer').dataset.enabled==='1'?'0':'1'};
+$('cameraLayout').onclick=()=>{$('cameraStage').classList.toggle('camera-grid');$('cameraStatus').textContent='Grid ကို '+($('cameraStage').classList.contains('camera-grid')?'ဖွင့်ထားသည်။':'ပိတ်ထားသည်။')};
+$('cameraEffects').onclick=()=>$('cameraStatus').textContent='Effects Library ကို နောက်အဆင့်တွင် ထည့်သွင်းပါမည်။';
+$('cameraMore').onclick=()=>$('cameraStatus').textContent='Camera settings';
+$('cameraToolsDown').onclick=()=>$('cameraStatus').textContent='Camera tools';
+$('cameraSound').onclick=()=>$('cameraStatus').textContent='အသုံးပြုခွင့်ရှိသော Sound Library ကို နောက်အဆင့်တွင် ချိတ်ဆက်ပါမည်။';
+document.querySelectorAll('#cameraDuration [data-duration]').forEach(b=>b.onclick=()=>{mokiCameraDuration=Number(b.dataset.duration);document.querySelectorAll('#cameraDuration [data-duration]').forEach(x=>x.classList.toggle('active',x===b))});
+document.querySelectorAll('#cameraDuration [data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#cameraDuration [data-mode]').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.mode==='text'){$('cameraCaption').style.display='block';$('cameraCaption').placeholder='Write something...';$('cameraStatus').textContent='Text Post';}else{$('cameraCaption').style.display='';$('cameraCaption').placeholder='Add a caption...';}});
+$('cameraCapture').onclick=async()=>{
+ if(!mokiCameraStream){await startMokiCamera();if(!mokiCameraStream)return}
+ const timer=$('cameraTimer').dataset.enabled==='1'?3:0;
+ if(timer){$('cameraStatus').textContent='ရိုက်ကူးရန် '+timer+'…';await new Promise(r=>setTimeout(r,timer*1000))}
+ const mode=document.querySelector('#cameraDuration [data-mode].active')?.dataset.mode;
+ if(mode==='photo'){
+  const video=$('cameraLive'),canvas=document.createElement('canvas');canvas.width=video.videoWidth||720;canvas.height=video.videoHeight||1280;
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  canvas.toBlob(blob=>{if(blob)setMokiCameraFile(new File([blob],'moki-photo.jpg',{type:'image/jpeg'}),'photo')},'image/jpeg',.92);return;
+ }
+ if(!window.MediaRecorder){$('cameraStatus').textContent='ဒီ Browser မှာ Video Recording မရနိုင်ပါ။ Upload ကိုသုံးပါ။';return}
+ if(mokiCameraRecorder?.state==='recording'){mokiCameraRecorder.stop();return}
+ const types=['video/mp4;codecs=h264,aac','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+ try{
+  mokiCameraChunks=[];mokiCameraRecorder=new MediaRecorder(mokiCameraStream,mime?{mimeType:mime}:undefined);
+  mokiCameraRecorder.ondataavailable=e=>{if(e.data?.size)mokiCameraChunks.push(e.data)};
+  mokiCameraRecorder.onerror=()=>{$('cameraStatus').textContent='Video ရိုက်ကူးမှု မအောင်မြင်ပါ။'};
+  mokiCameraRecorder.onstop=()=>{const blob=new Blob(mokiCameraChunks,{type:mokiCameraRecorder.mimeType||'video/webm'});const ext=blob.type.includes('mp4')?'mp4':'webm';setMokiCameraFile(new File([blob],'moki-video.'+ext,{type:blob.type}),'video');$('cameraCapture').classList.remove('recording')};
+  mokiCameraRecorder.start();$('cameraCapture').classList.add('recording');$('cameraStatus').textContent='Recording… '+mokiCameraDuration+'s အတွင်း အလိုအလျောက်ရပ်ပါမည်။';
+  mokiCameraTimer=setTimeout(()=>{if(mokiCameraRecorder?.state==='recording')mokiCameraRecorder.stop()},mokiCameraDuration*1000);
+ }catch(e){$('cameraStatus').textContent='Video ရိုက်ကူးမရပါ: '+e.message}
+};
+$('cameraRetake').onclick=()=>{mokiCameraBlob=null;mokiCameraKind=null;$('postFile').value='';$('cameraPhotoPreview').hidden=true;$('cameraVideoPreview').pause();$('cameraVideoPreview').hidden=true;$('cameraRetake').hidden=true;$('cameraUse').hidden=true;$('cameraCapture').hidden=false;$('cameraStartHint').hidden=false;$('cameraPublish').disabled=true;$('mokiCameraStudio').classList.remove('ready');if(mokiCameraStream)$('cameraLive').hidden=false};
+$('cameraUse').onclick=()=>{$('cameraStatus').textContent='ရွေးချယ်ပြီးပါပြီ။ Caption ထည့်ပြီး Next နှိပ်ပါ။'};
+$('cameraPublish').onclick=()=>{if(!mokiCameraBlob)return;$('postText').value=$('cameraCaption').value;stopMokiCamera();$('publish').click()};
+$('cameraClose').onclick=()=>{stopMokiCamera();switchTab('feed')};
+document.querySelectorAll('[data-bottom-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-bottom-mode]').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.bottomMode==='camera'){ $('cameraStatus').textContent='Camera mode';$('cameraCapture').hidden=false;}else if(b.dataset.bottomMode==='create'){$('cameraStatus').textContent='Create mode — ဓာတ်ပုံ သို့မဟုတ် ဗီဒီယို Upload လုပ်ပါ။';$('cameraGalleryInput').click()}else{$('cameraStatus').textContent='LIVE လုပ်ဆောင်ချက်ကို Live Streaming Backend ချိတ်ဆက်ပြီးမှ ဖွင့်နိုင်ပါမည်။';}});
+
 $('publish').onclick=async()=>{
  const content=$('postText').value.trim(),file=$('recordVideo').files[0]||$('postFile').files[0];
  if(!file)return say('postMsg','ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံတစ်ခု ရွေးပါ။','error');
