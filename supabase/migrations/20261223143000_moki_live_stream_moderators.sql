@@ -26,7 +26,7 @@ revoke all on public.moki_live_moderator_events from anon,authenticated;
 
 create or replace function public.moki_live_host_set_moderator(p_stream_id uuid,p_moderator_id uuid,p_enabled boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare v_uid uuid:=auth.uid();v_host uuid;v_status text;v_changed boolean:=false;
+declare v_uid uuid:=auth.uid();v_host uuid;v_status text;v_changed boolean:=false;v_rows integer:=0;
 begin
  if v_uid is null or p_moderator_id is null or p_moderator_id=v_uid then raise exception 'Invalid moderator' using errcode='22023'; end if;
  select host_id,status into v_host,v_status from public.moki_live_streams where id=p_stream_id for update;
@@ -34,7 +34,7 @@ begin
  if p_enabled then
   insert into public.moki_live_stream_moderators(stream_id,moderator_id,host_id,assigned_by,revoked_at) values(p_stream_id,p_moderator_id,v_host,v_uid,null)
   on conflict(stream_id,moderator_id) do update set host_id=excluded.host_id,assigned_by=excluded.assigned_by,assigned_at=now(),revoked_at=null where public.moki_live_stream_moderators.revoked_at is not null;
-  get diagnostics v_changed=row_count;
+  get diagnostics v_rows=row_count;v_changed:=v_rows>0;
   if v_changed then insert into public.moki_live_moderator_events(stream_id,host_id,moderator_id,actor_id,action) values(p_stream_id,v_host,p_moderator_id,v_uid,'assigned'); end if;
  else
   update public.moki_live_stream_moderators set revoked_at=now() where stream_id=p_stream_id and moderator_id=p_moderator_id and host_id=v_host and revoked_at is null;
