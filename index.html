@@ -604,7 +604,7 @@ async function loadMessages(){
   const picker='<div class="moki-reaction-picker" style="display:flex;flex-wrap:wrap;gap:2px;margin-top:4px">'+emojis.map(emoji=>'<button type="button" class="secondary moki-add-reaction" data-message-id="'+esc(m.id)+'" data-emoji="'+emoji+'" aria-label="React '+emoji+'" style="padding:2px 5px;font-size:12px">'+emoji+'</button>').join('')+'</div>';
   return '<div class="bubble '+(m.sender_id===uid?'mine':'')+'">'+esc(m.content)+'<div><small>'+time(m.created_at)+(m.edited_at?' · Edited':'')+(m.sender_id===uid?(m.read_at?' · Seen':' · Sent'):'')+'</small></div><div class="moki-reactions">'+grouped+'</div>'+picker+(m.sender_id===uid?'<button type="button" class="secondary moki-edit-message" data-message-id="'+esc(m.id)+'" data-content="'+esc(m.content).replace(/"/g,'&quot;')+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Edit</button><button type="button" class="secondary moki-delete-message" data-message-id="'+esc(m.id)+'" style="padding:4px 8px;margin-top:5px;font-size:11px">Delete</button>':'')+'</div>';
  }).join('')||'<small>Start a conversation</small>';
- if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}
+ if(el.innerHTML!==html){const bottom=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=html;if(bottom)el.scrollTop=el.scrollHeight}filterMokiMessages();
  if(!document.hidden&&!$('chat').classList.contains('hidden'))await client.from('messages').update({read_at:new Date().toISOString()}).eq('sender_id',peer).eq('receiver_id',uid).is('read_at',null)
 }
 
