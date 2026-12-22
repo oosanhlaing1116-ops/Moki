@@ -829,16 +829,19 @@ async function enableMokiBrowserNotifications(){
 }
 $('enableBrowserNotifications').addEventListener('click',enableMokiBrowserNotifications);
 $('sendTestPush').addEventListener('click',async()=>{
- const button=$('sendTestPush');
- if(!user?.id){say('browserNotificationStatus','အရင် Login ဝင်ပါ။','error');return}
+ const button=$('sendTestPush'),uid=user?.id;
+ if(!uid){say('browserNotificationStatus','အရင် Login ဝင်ပါ။','error');return}
  button.disabled=true;
  try{
-  const result=await client.from('notifications').insert({user_id:user.id,actor_id:user.id,kind:'test',post_id:null,message:'Moki Test Push Notification — အောင်မြင်စွာ ပို့စမ်းထားပါသည်။'});
-  if(result.error)throw result.error;
-  say('browserNotificationStatus','Test Notification ကို Server သို့ ပို့ပြီးပါပြီ။ Device မှတ်ပုံတင်ထားပါက Push ရောက်လာရပါမည်။','success');
-  await loadNotifications();
- }catch(e){say('browserNotificationStatus','Test Notification ပို့မရပါ: '+(e.message||e),'error')}
- finally{button.disabled=false}
+  const {data,error}=await client.functions.invoke('moki-push-dispatch',{body:{action:'test'}});
+  if(error)throw error;
+  if(user?.id!==uid)return;
+  const sent=Number(data?.sent||0),failed=Number(data?.failed||0);
+  if(sent>0)say('browserNotificationStatus','Test Push ပို့ပြီးပါပြီ။ ပို့အောင်မြင်သော Device '+sent+' ခု'+(failed?' · မအောင်မြင် '+failed+' ခု':'')+'. App ကိုပိတ်ပြီး Notification ရောက်မရောက် စစ်ပါ။','success');
+  else say('browserNotificationStatus','ဒီအကောင့်အတွက် Push Device မမှတ်ပုံတင်ရသေးပါ။ Notification Enable ကို အရင်နှိပ်ပြီး ထပ်စမ်းပါ။','error');
+ }catch(e){
+  if(user?.id===uid)say('browserNotificationStatus','Test Push မပို့နိုင်ပါ: '+(e.message||e),'error');
+ }finally{button.disabled=false}
 });
 async function autoRegisterMokiPush(uid){
  if(!user?.id||user.id!==uid||!('Notification' in window)||Notification.permission!=='granted')return;
