@@ -43,7 +43,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null,followRealtimeChannel=null;const mokiOnlineUsers=new Set();
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null,followRealtimeChannel=null,friendRealtimeChannel=null,friendRealtimeRefreshTimer=null;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=50*1024*1024;
@@ -139,7 +139,7 @@ async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
-  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
+  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}if(friendRealtimeRefreshTimer){clearTimeout(friendRealtimeRefreshTimer);friendRealtimeRefreshTimer=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
@@ -180,6 +180,7 @@ async function start(u){
   subscribeMokiEngagement(u.id);
   subscribeMokiFollows(u.id);
   await loadFriends();
+  subscribeMokiFriends(u.id);
   await loadNotifications();
   subscribeMokiNotifications(u.id);
   if('Notification' in window&&Notification.permission==='granted')void autoRegisterMokiPush(u.id);
@@ -576,6 +577,26 @@ $('searchPeople').onclick=async()=>{
 };
 window.toggleFollow=async(id,following)=>{const r=following?await client.from('follows').delete().eq('follower_id',user.id).eq('following_id',id):await client.from('follows').insert({follower_id:user.id,following_id:id});if(r.error)alert(r.error.message);else $('searchPeople').click();if(!following){await notify(id,'follow',null,'သင့်ကို Follow လုပ်ထားသည်။')}};
 window.addFriend=id=>{if(!user?.id||!id)return;openPublicProfile(id)};
+function subscribeMokiFriends(uid){
+ if(!uid||user?.id!==uid)return;
+ if(friendRealtimeChannel){void client.removeChannel(friendRealtimeChannel);friendRealtimeChannel=null}
+ friendRealtimeChannel=client.channel('moki-friends-'+uid)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'friendships'},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||{};
+   if(row.requester_id!==uid&&row.addressee_id!==uid)return;
+   if(friendRealtimeRefreshTimer)clearTimeout(friendRealtimeRefreshTimer);
+   friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid)void loadFriends()},180);
+  })
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'friendships'},payload=>{
+   if(user?.id!==uid)return;
+   const row=payload.new||{};
+   if(row.requester_id!==uid&&row.addressee_id!==uid)return;
+   if(friendRealtimeRefreshTimer)clearTimeout(friendRealtimeRefreshTimer);
+   friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid)void loadFriends()},180);
+  })
+  .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki friends realtime:',status)});
+}
 async function loadFriends(){
  if(!user?.id)return;
  const uid=user.id;
