@@ -996,8 +996,12 @@ async function loadMokiAdminPayoutQueue(){
     const send=document.createElement('button');send.type='button';send.textContent='Send staging test payout';send.onclick=()=>void runMokiChipStagingPayout(row.id,'submit');card.append(send);
    } else if(row.status==='processing'&&row.provider_payout_id&&staging){
     const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Refresh CHIP transfer status';refresh.onclick=()=>void runMokiChipStagingPayout(row.id,'refresh');card.append(refresh);
+    const resend=document.createElement('button');resend.type='button';resend.textContent='Request CHIP webhook redelivery';resend.style.marginTop='6px';resend.onclick=()=>void runMokiChipStagingPayout(row.id,'resend_webhook');card.append(resend);
    } else if(row.status==='processing'&&staging){
-    const note=document.createElement('small');note.textContent='Transfer outcome unknown or submission failed. Reconcile in CHIP before any retry.';card.append(note);
+    const note=document.createElement('small');note.textContent='Transfer outcome unknown. Do not send again. Find the existing instruction in CHIP Control and enter its ID here; Moki verifies its reference, amount, creator email and bank account before recovery.';card.append(note);
+    const recoverId=document.createElement('input');recoverId.type='text';recoverId.inputMode='numeric';recoverId.pattern='[0-9]+';recoverId.placeholder='Existing CHIP instruction ID';recoverId.maxLength=24;recoverId.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin:8px 0';
+    const recover=document.createElement('button');recover.type='button';recover.textContent='Verify & recover existing CHIP instruction';recover.onclick=()=>{const value=recoverId.value.trim();if(!/^[0-9]+$/.test(value)){recoverId.focus();return}if(!confirm('Verify this existing CHIP instruction against the Moki payout? No new transfer will be created.'))return;void runMokiChipStagingPayout(row.id,'recover',value)};
+    card.append(recoverId,recover);
    }
    if(row.provider_transfer_state){const transfer=document.createElement('small');transfer.style.display='block';transfer.textContent='CHIP state: '+row.provider_transfer_state+(row.provider_receipt_url?' · Receipt available':'');card.append(transfer)}
    host.append(card);
@@ -1014,17 +1018,18 @@ async function approveMokiStagingPayout(id){
   await loadMokiAdminPayoutQueue();
  }catch(e){$('mokiPayoutStagingStatus').textContent='Staging approval failed: '+e.message}
 }
-async function runMokiChipStagingPayout(id,action){
+async function runMokiChipStagingPayout(id,action,providerInstructionId){
  const uid=user?.id;if(!uid)return;
  const buttons=$('mokiPayoutAdminQueue').querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
- $('mokiPayoutStagingStatus').textContent=action==='submit'?'Submitting payout to CHIP staging…':'Refreshing CHIP staging transfer status…';
+ $('mokiPayoutStagingStatus').textContent=action==='submit'?'Submitting payout to CHIP staging…':action==='recover'?'Verifying the existing CHIP instruction; no new transfer will be sent…':action==='resend_webhook'?'Requesting CHIP webhook redelivery…':'Refreshing CHIP staging transfer status…';
  try{
-  const {data,error}=await client.functions.invoke('moki-chip-send-payout',{body:{action,request_id:id}});
+  const body={action,request_id:id};if(providerInstructionId)body.provider_instruction_id=providerInstructionId;
+  const {data,error}=await client.functions.invoke('moki-chip-send-payout',{body});
   if(error)throw error;
   if(user?.id!==uid)return;
-  $('mokiPayoutStagingStatus').textContent='CHIP staging state: '+String(data?.provider_state||'updated')+'. No real funds were moved.';
+  $('mokiPayoutStagingStatus').textContent=action==='recover'?'Existing CHIP instruction recovered and matched. No new transfer was sent.':action==='resend_webhook'?'CHIP accepted the webhook redelivery request. No payout was created.':'CHIP staging state: '+String(data?.provider_state||'updated')+'. No real funds were moved.';
   await loadMokiAdminPayoutQueue();await loadMokiPayoutSummary();
- }catch(e){if(user?.id===uid)$('mokiPayoutStagingStatus').textContent='CHIP staging action failed: '+e.message+' Check CHIP Control before retrying.'}
+ }catch(e){if(user?.id===uid)$('mokiPayoutStagingStatus').textContent='CHIP staging action failed: '+e.message+' Do not retry a transfer while its outcome is unknown.'}
  finally{if(user?.id===uid)await loadMokiAdminPayoutQueue()}
 }
 $('mokiPayoutStagingLimits').onclick=async()=>{
