@@ -1128,6 +1128,23 @@ function subscribeMokiFeed(uid){
   })
   .subscribe(status=>{updateMokiRealtimeStatus(uid,'Feed',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki feed realtime:',status)});
 }
+const mokiRealtimeRefreshTimers=new Map();
+function scheduleMokiRealtimeRefresh(uid,key,work,delay=140){
+ if(!uid||user?.id!==uid)return;
+ const timerKey=uid+':'+key;
+ const previous=mokiRealtimeRefreshTimers.get(timerKey);
+ if(previous)clearTimeout(previous);
+ const timer=setTimeout(()=>{
+  mokiRealtimeRefreshTimers.delete(timerKey);
+  if(user?.id===uid&&navigator.onLine&&profile?.account_status!=='suspended')void work();
+ },delay);
+ mokiRealtimeRefreshTimers.set(timerKey,timer);
+}
+function clearMokiRealtimeRefreshTimers(prefix){
+ for(const [key,timer] of mokiRealtimeRefreshTimers){
+  if(!prefix||key.startsWith(prefix)){clearTimeout(timer);mokiRealtimeRefreshTimers.delete(key)}
+ }
+}
 let mokiNotificationToastTimer=null;
 function showMokiInAppNotification(row){
  if(!row||document.hidden)return;
@@ -1153,11 +1170,11 @@ function subscribeMokiNotifications(uid){
   .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},payload=>{
    if(user?.id!==uid)return;
    if(payload.eventType==='INSERT'){showMokiInAppNotification(payload.new);showMokiBrowserNotification(payload.new)}
-   void loadNotifications();
+   scheduleMokiRealtimeRefresh(uid,'notifications',()=>loadNotifications());
   })
   .subscribe(status=>{updateMokiRealtimeStatus(uid,'Notifications',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
 }
-function stopMokiChat(){if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}}
+function stopMokiChat(){if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}if(user?.id)clearMokiRealtimeRefreshTimers(user.id+':chat-')}
 async function handleMokiBlockRealtime(payload,uid){
  if(user?.id!==uid)return;
  const row=payload?.new||payload?.old||{};
@@ -1218,13 +1235,13 @@ function subscribeMokiChat(uid){
   })
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_group_messages'},payload=>{
    if(user?.id!==uid)return;
-   if(activeChat==='group:'+payload.new?.group_id&&!$('chat').classList.contains('hidden'))void loadMessages();
-   else void loadMokiGroups();
+   if(activeChat==='group:'+payload.new?.group_id&&!$('chat').classList.contains('hidden'))scheduleMokiRealtimeRefresh(uid,'chat-messages',()=>loadMessages());
+   else scheduleMokiRealtimeRefresh(uid,'chat-groups',()=>loadMokiGroups());
   })
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_group_reads'},payload=>{
    if(user?.id!==uid)return;
    const row=payload.new||payload.old||{};
-   if(row.group_id)void loadMokiGroups();
+   if(row.group_id)scheduleMokiRealtimeRefresh(uid,'chat-groups',()=>loadMokiGroups());
   })
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_group_members'},payload=>{
    if(user?.id!==uid)return;
