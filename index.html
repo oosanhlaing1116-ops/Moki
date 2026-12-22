@@ -2823,7 +2823,7 @@ async function mokiLiveJoin(item){
 async function mokiLiveViewerSignal(row){
  if(!row||row.stream_id!==mokiLiveViewerStreamId||row.sender_id!==mokiLiveViewerId)return;
  try{
-  if(row.signal_type==='leave'){await mokiLiveLeave(false);mokiLiveStatus('Host က LIVE ပြီးဆုံးလိုက်ပါပြီ။');return}
+  if(row.signal_type==='leave'){const reason=row.payload?.reason;await mokiLiveLeave(false);mokiLiveStatus(reason==='host_removed'||reason==='host_blocked'?'Host က သင့်ကို ဒီ LIVE မှ ဖယ်ရှားထားပါတယ်။':'Host က LIVE ပြီးဆုံးလိုက်ပါပြီ။');return}
   if(row.signal_type==='gift'){
    const gift=row.payload||{},kind=gift.kind==='paid'?'Paid':'Test';
    const detail=String(gift.gift_code||'gift')+' · '+Number(gift.coin_cost||0)+' Coins'+(gift.kind==='paid'?' · Creator '+(Number(gift.creator_earnings_minor||0)/100).toFixed(2)+' MYR':'');
