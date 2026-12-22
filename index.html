@@ -373,6 +373,11 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <button id="mokiPayoutRequest" type="button" disabled style="width:100%;opacity:.55">Request withdrawal · Locked until approval</button>
   <p id="mokiPayoutRequestStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Withdrawals remain locked until Moki and the payout provider approve your account.</p>
   <div id="mokiPayoutHistory" style="font-size:13px;margin-top:12px">No payout requests yet.</div>
+  <div id="mokiPayoutAdminPanel" class="hidden" style="margin-top:18px;border-top:1px solid #ddd;padding-top:14px">
+   <h3>Moki Admin · Creator payout review</h3>
+   <button id="mokiPayoutAdminRefresh" type="button" style="width:100%">Refresh payout queue</button>
+   <div id="mokiPayoutAdminQueue" style="margin-top:12px;font-size:13px"></div>
+  </div>
  </div>
 <div class="tool-card" style="padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center"><div><strong id="mokiStudioPosts">—</strong><p>Posts</p></div><div><strong id="mokiStudioVideos">—</strong><p>Videos</p></div><div><strong id="mokiStudioOther">—</strong><p>Other posts</p></div></div>
 <div class="tool-group"><div class="tool-label">Create</div><div class="tool-card"><button class="tool-row" id="mokiStudioCreate">＋ Create post ›</button><button class="tool-row" id="mokiStudioLive">◉ LIVE ›</button><button class="tool-row" id="mokiStudioManage">▤ Manage posts ›</button></div></div>
@@ -930,6 +935,42 @@ function syncMokiPayoutType(){
  $('mokiPayoutBusinessFields').classList.toggle('hidden',!business);
  $('mokiPayoutBusinessName').required=business;$('mokiPayoutBusinessReg').required=business;
 }
+$('mokiPayoutAdminRefresh').onclick=()=>void loadMokiAdminPayoutQueue();
+async function loadMokiAdminPayoutQueue(){
+ const uid=user?.id,host=$('mokiPayoutAdminQueue');if(!uid)return;
+ host.textContent='Loading admin payout queue…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_list_creator_payout_requests');if(error)throw error;
+  if(user?.id!==uid)return;
+  $('mokiPayoutAdminPanel').classList.remove('hidden');host.replaceChildren();
+  const rows=Array.isArray(data)?data:[];
+  if(!rows.length){host.textContent='No payout requests in the review queue.';return}
+  rows.forEach(row=>{
+   const card=document.createElement('div');card.style.cssText='border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0';
+   const title=document.createElement('strong');title.textContent=(row.legal_name||'Creator')+' · RM'+(Number(row.amount_minor||0)/100).toFixed(2);
+   const meta=document.createElement('p');meta.textContent=(row.creator_type||'')+(row.business_name?' · '+row.business_name:'')+' · '+String(row.status||'').toUpperCase()+' · '+(row.bank_name||'Bank name pending')+' · ending '+(row.bank_last4||'••••');
+   card.append(title,meta);
+   if(row.status==='requested'){
+    const reason=document.createElement('input');reason.placeholder='Reason required to reject';reason.maxLength=500;reason.style.cssText='width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin:6px 0';
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px';
+    const approve=document.createElement('button');approve.type='button';approve.textContent='Approve request';approve.onclick=()=>void reviewMokiPayout(row.id,'approve','');
+    const reject=document.createElement('button');reject.type='button';reject.textContent='Reject & release funds';reject.onclick=()=>{if(!reason.value.trim()){reason.focus();return}void reviewMokiPayout(row.id,'reject',reason.value.trim())};
+    actions.append(approve,reject);card.append(reason,actions);
+   }
+   host.append(card);
+  });
+ }catch(e){if(user?.id===uid){$('mokiPayoutAdminPanel').classList.add('hidden');host.textContent='Admin access is not available for this account.'}}
+}
+async function reviewMokiPayout(id,action,reason){
+ const uid=user?.id;if(!uid)return;
+ try{
+  const {data,error}=await client.rpc('moki_admin_review_creator_payout',{p_request_id:id,p_action:action,p_reason:reason||null});
+  if(error)throw error;
+  if(user?.id!==uid)return;
+  $('mokiPayoutRequestStatus').textContent=action==='approve'?'Payout approved for processing. No bank transfer has been sent yet.':'Payout rejected and reserved funds released to Creator available balance.';
+  await loadMokiAdminPayoutQueue();await loadMokiPayoutSummary();
+ }catch(e){$('mokiPayoutAdminQueue').textContent='Review failed: '+e.message}
+}
 async function loadMokiPayoutSummary(){
  const uid=user?.id;if(!uid)return;
  try{
@@ -990,6 +1031,7 @@ async function loadMokiPayoutProfile(){
    $('mokiPayoutRequest').style.opacity=canRequest?'1':'.55';
    $('mokiPayoutRequest').textContent=canRequest?'Request withdrawal':'Request withdrawal · Locked until approval';
    await loadMokiPayoutSummary();
+   await loadMokiAdminPayoutQueue();
 
   }else{
    $('mokiPayoutProfileStatus').textContent='No payout profile submitted yet.';
