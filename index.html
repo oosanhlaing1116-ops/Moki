@@ -1146,6 +1146,18 @@ function clearMokiRealtimeRefreshTimers(prefix){
  }
 }
 let mokiNotificationToastTimer=null;
+const mokiSeenRealtimeNotificationIds=new Set();
+function claimMokiRealtimeNotification(row){
+ const id=String(row?.id||'');
+ if(!id)return true;
+ if(mokiSeenRealtimeNotificationIds.has(id))return false;
+ mokiSeenRealtimeNotificationIds.add(id);
+ if(mokiSeenRealtimeNotificationIds.size>300){
+  const oldest=mokiSeenRealtimeNotificationIds.values().next().value;
+  mokiSeenRealtimeNotificationIds.delete(oldest);
+ }
+ return true;
+}
 function showMokiInAppNotification(row){
  if(!row||document.hidden)return;
  let toast=document.getElementById('mokiRealtimeToast');
@@ -1169,7 +1181,10 @@ function subscribeMokiNotifications(uid){
  notificationChannel=client.channel('moki-notifications-'+uid)
   .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},payload=>{
    if(user?.id!==uid)return;
-   if(payload.eventType==='INSERT'){showMokiInAppNotification(payload.new);showMokiBrowserNotification(payload.new)}
+   if(payload.eventType==='INSERT'&&claimMokiRealtimeNotification(payload.new)){
+    showMokiInAppNotification(payload.new);
+    void showMokiBrowserNotification(payload.new);
+   }
    scheduleMokiRealtimeRefresh(uid,'notifications',()=>loadNotifications());
   })
   .subscribe(status=>{updateMokiRealtimeStatus(uid,'Notifications',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
