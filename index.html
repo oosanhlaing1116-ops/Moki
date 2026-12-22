@@ -1590,7 +1590,6 @@ async function mokiLiveHostSignal(row){
   }
   if(row.signal_type==='join'){
    if(viewer===user?.id||mokiLiveHostPeers.has(viewer)||mokiLivePendingPeers.has(viewer))return;
-   if(mokiLiveHostPeers.size+mokiLivePendingPeers.size>=12)return;
    token={};mokiLivePendingPeers.set(viewer,token);
    const config=await mokiLivePeerConfig();if(stream!==mokiLiveStreamId||mokiLivePendingPeers.get(viewer)!==token||!mokiLiveHostStream)return;
    const pc=joiningPc=new RTCPeerConnection(config);mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);mokiLiveCount();mokiLiveHostTimeout(viewer,pc,30000);
