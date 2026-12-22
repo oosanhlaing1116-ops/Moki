@@ -4029,6 +4029,34 @@ adminButton.onclick=async()=>{
   'Creator payout fee (not implemented): '+(commission.creator_payout_fee_bps==null?'Not set':(commission.creator_payout_fee_bps/100)+'%'),
   'Posted transactions: '+(ledger.posted_transaction_count||0)
  ]);
+ const paid=data?.paid_coin_summary||{};
+ const payouts=data?.creator_payout_summary||{};
+ const revenueBox=document.createElement('section');revenueBox.className='card';revenueBox.style.gridColumn='1 / -1';
+ const revenueTitle=document.createElement('h3');revenueTitle.textContent='Moki Revenue & Creator Settlement Overview';revenueBox.append(revenueTitle);
+ const revenueNote=document.createElement('p');revenueNote.textContent='Read-only totals from posted ledger records and paid-gift events. Gross sales, platform fees, creator earnings and payout clearing are separate measures; do not add them together.';revenueBox.append(revenueNote);
+ const revenueGrid=document.createElement('div');revenueGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px';
+ const metric=(label,value,detail)=>{
+  const tile=document.createElement('div');tile.style.cssText='background:#f5f5f5;border:1px solid #e5e5e5;border-radius:10px;padding:12px;min-width:0';
+  const caption=document.createElement('small');caption.textContent=label;caption.style.cssText='display:block;color:#666';
+  const amount=document.createElement('strong');amount.textContent=value;amount.style.cssText='display:block;font-size:19px;margin:5px 0;overflow-wrap:anywhere';
+  tile.append(caption,amount);
+  if(detail){const note=document.createElement('small');note.textContent=detail;note.style.color='#777';tile.append(note)}
+  revenueGrid.append(tile);
+ };
+ metric('Posted coin purchase gross',money(paid.credited_purchase_gross_minor),'Successful paid coin purchases only');
+ metric('Paid LIVE gift gross',money(paid.paid_live_gift_gross_minor),'Gross gift value recorded');
+ metric('Recorded LIVE gift platform fees',money(paid.paid_live_gift_platform_fee_minor),'Moki fee portion of paid gifts');
+ metric('Recorded LIVE creator earnings',money(paid.paid_live_gift_creator_earnings_minor),'Creator share from paid gifts');
+ metric('All posted platform fees',money(ledger.posted_platform_fees_minor),'Ledger total; not the same as platform cash balance');
+ metric('Platform account balance',money(ledger.platform_balance_minor),'Current ledger balance');
+ metric('Payout clearing balance',money(ledger.payout_clearing_balance_minor),'Settlement funds; not platform revenue');
+ metric('Creator balances',money(ledger.creator_balances_minor),'Creator ledger liabilities / balances');
+ metric('Payouts reserved',money(payouts.reserved_amount_minor),'Requested, approved or processing');
+ metric('Payouts completed',money(payouts.completed_amount_minor),'Marked completed / paid');
+ revenueBox.append(revenueGrid);
+ const payoutLine=document.createElement('p');payoutLine.textContent='Payout requests: '+(payouts.requested_count||0)+' requested · '+(payouts.approved_count||0)+' approved · '+(payouts.processing_count||0)+' processing · '+(payouts.completed_count||0)+' completed · '+(payouts.failed_count||0)+' failed/rejected';revenueBox.append(payoutLine);
+ const integrityLine=document.createElement('p');integrityLine.textContent='Ledger checks: '+(ledger.unbalanced_posted_transactions||0)+' unbalanced posted transactions · '+(ledger.negative_account_balances||0)+' negative account balances · '+(ledger.posted_transaction_count||0)+' posted transactions';integrityLine.style.cssText='font-size:12px;color:#666';revenueBox.append(integrityLine);
+ grid.append(revenueBox);
  const policyBox=document.createElement('section');policyBox.className='card';policyBox.style.gridColumn='1 / -1';
  const policyTitle=document.createElement('h3');policyTitle.textContent='Commission Policy Settings';policyBox.append(policyTitle);
  const policyHelp=document.createElement('p');policyHelp.textContent='Enter fee rates as basis points (100 = 1%). Blank means not configured. Saving rates keeps charging disabled. Video Gift and Creator Payout fees must stay at 0 until those settlement flows are implemented; enabling is blocked until platform approvals are complete.';policyBox.append(policyHelp);
