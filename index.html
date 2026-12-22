@@ -3813,6 +3813,28 @@ adminButton.onclick=async()=>{
   'Live webhook verified: '+(readiness.live_webhook_verified?'Yes':'No'),
   'LIVE payments: '+(readiness.live_payments_enabled?'ENABLED':'DISABLED — approval gates incomplete')
  ]);
+ const ledger=data?.ledger_summary||{};
+ card('Money Ledger & Platform Commission',[
+  'Platform MYR ledger balance: '+money(ledger.platform_balance_minor),
+  'Creator MYR ledger balances: '+money(ledger.creator_balances_minor),
+  'Posted platform commission fees: '+money(ledger.posted_platform_fees_minor),
+  'Posted transactions: '+(ledger.posted_transaction_count||0)
+ ]);
+ const payoutSummary=data?.creator_payout_summary||{};
+ card('Creator Payout Overview',[
+  'Requested: '+(payoutSummary.requested_count||0),
+  'Approved: '+(payoutSummary.approved_count||0),
+  'Processing: '+(payoutSummary.processing_count||0),
+  'Completed: '+(payoutSummary.completed_count||0)+' · '+money(payoutSummary.completed_amount_minor),
+  'Failed / rejected: '+(payoutSummary.failed_count||0),
+  'Currently reserved: '+money(payoutSummary.reserved_amount_minor)
+ ]);
+ const ledgerWarnings=Number(ledger.unbalanced_posted_transactions||0)+Number(ledger.negative_account_balances||0);
+ card('Ledger Integrity Check',[
+  'Unbalanced posted transactions: '+(ledger.unbalanced_posted_transactions||0),
+  'Negative account balances: '+(ledger.negative_account_balances||0),
+  ledgerWarnings===0?'Ledger checks: No anomalies detected.':'WARNING: Ledger anomalies need admin investigation.'
+ ]);
  const chip=data?.chip_send_webhooks||{};
  const chipConfig=data?.chip_send_webhook_config||{};
  card('CHIP Send Webhook Registration',[
