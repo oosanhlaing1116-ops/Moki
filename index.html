@@ -146,6 +146,7 @@ async function start(u){
   await loadFriends();
   await loadNotifications();
   subscribeMokiNotifications(u.id);
+  if('Notification' in window&&Notification.permission==='granted')void autoRegisterMokiPush(u.id);
   subscribeMokiChat(u.id);
   await updateChatBadge(u.id);
   subscribeMokiCalls(u.id);
@@ -380,6 +381,21 @@ async function enableMokiBrowserNotifications(){
  }catch(e){status.textContent='Notification ဖွင့်မရပါ: '+(e.message||e)}
 }
 $('enableBrowserNotifications').addEventListener('click',enableMokiBrowserNotifications);
+async function autoRegisterMokiPush(uid){
+ if(!user?.id||user.id!==uid||!('Notification' in window)||Notification.permission!=='granted')return;
+ try{
+  const registration=await registerMokiServiceWorker();
+  if(!registration)throw new Error('Service Worker မတင်နိုင်ပါ။');
+  if(user?.id!==uid)return;
+  await saveMokiPushSubscription(registration);
+  const status=$('browserNotificationStatus');
+  if(status)status.textContent='ဒီ Device ကို Moki Push Notification စနစ်တွင် မှတ်ပုံတင်ပြီးပါပြီ။';
+ }catch(e){
+  console.warn('Moki push auto-registration:',e);
+  const status=$('browserNotificationStatus');
+  if(status)status.textContent='Push မှတ်ပုံတင်မှု မအောင်မြင်ပါ: '+(e.message||e)+'။ Notification ခလုတ်ကို ထပ်နှိပ်စမ်းပါ။';
+ }
+}
 function refreshMokiNotificationPermission(){
  const status=$('browserNotificationStatus');
  if(!status)return;
