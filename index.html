@@ -404,7 +404,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <p id="mokiPayoutStagingStatus" role="status" style="font-size:12px;color:#666">Staging tests are disabled by default. CHIP staging secrets are also required.</p>
    <button id="mokiPayoutAdminRefresh" type="button" style="width:100%">Refresh payout queue</button>
    <div id="mokiPayoutAdminQueue" style="margin-top:12px;font-size:13px"></div>
-   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div></div>
+   <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px"><h4 style="margin:0 0 8px">Creator identity & business verification queue</h4><p style="font-size:12px;color:#666">Read-only review list. No identity approval or payout eligibility is granted by this panel. Full registration numbers and bank details are never displayed.</p><input id="mokiCreatorVerificationSearch" type="search" placeholder="Search creator, business, country or status" aria-label="Search creator verification queue" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;margin:6px 0"><button id="mokiCreatorVerificationRefresh" type="button" style="width:100%">Refresh verification queue</button><div id="mokiCreatorVerificationQueue" style="font-size:12px;margin-top:10px">Verification queue loads with payout review.</div><h4 style="margin:16px 0 6px">Verification review audit · latest 100</h4><button id="mokiCreatorVerificationAuditRefresh" type="button" style="width:100%">Refresh review audit</button><div id="mokiCreatorVerificationAudit" style="font-size:12px;margin-top:8px">Review events are append-only.</div></div>
    <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
     <h4 style="margin:0 0 8px">Creator payout audit history · latest 100</h4>
     <button id="mokiPayoutAuditRefresh" type="button" style="width:100%">Refresh audit history</button>
@@ -1136,6 +1136,37 @@ async function loadMokiPayoutAuditHistory(){
  }catch(e){if(user?.id===uid)host.textContent='Unable to load payout audit history: '+(e.message||'Unknown error')}
 }
 let mokiCreatorVerificationRows=[];
+async function recordMokiCreatorVerificationReview(creatorId,action,reason,button,status){
+ const uid=user?.id;if(!uid)return;
+ if(!reason||reason.trim().length<3){status.textContent='Enter a review note of at least 3 characters.';return}
+ if(!confirm('Record this verification review event? This does not approve identity or enable payouts.'))return;
+ button.disabled=true;status.textContent='Recording review event…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_record_creator_verification_review',{p_creator_id:creatorId,p_review_action:action,p_reason:reason.trim()});
+  if(error)throw error;if(user?.id!==uid)return;
+  status.textContent='Review event recorded. Verification status and payout permissions were not changed.';
+  await loadMokiCreatorVerificationAudit();
+ }catch(e){if(user?.id===uid)status.textContent='Review event not recorded: '+(e.message||'Unknown error')}
+ finally{button.disabled=false}
+}
+async function loadMokiCreatorVerificationAudit(){
+ const uid=user?.id,host=$('mokiCreatorVerificationAudit');if(!uid||!host)return;
+ host.textContent='Loading review audit…';
+ try{
+  const {data,error}=await client.rpc('moki_admin_list_creator_verification_reviews',{p_limit:100});
+  if(error)throw error;if(user?.id!==uid)return;
+  host.replaceChildren();const rows=Array.isArray(data)?data:[];
+  if(!rows.length){host.textContent='No verification review events recorded.';return}
+  rows.forEach(event=>{
+   const line=document.createElement('article');line.style.cssText='border-top:1px solid #ddd;padding:9px 0';
+   const title=document.createElement('strong');title.textContent=(event.legal_name||'Creator')+' · '+String(event.review_action||'').replaceAll('_',' ');line.append(title);
+   const reason=document.createElement('p');reason.textContent=event.reason||'';line.append(reason);
+   const meta=document.createElement('small');meta.textContent='Creator '+event.creator_id+' · Admin '+event.actor_user_id+' · '+new Date(event.created_at).toLocaleString('en-MY');line.append(meta);
+   host.append(line);
+  });
+ }catch(e){if(user?.id===uid)host.textContent='Review audit unavailable: '+(e.message||'Unknown error')}
+}
+$('mokiCreatorVerificationAuditRefresh')?.addEventListener('click',()=>void loadMokiCreatorVerificationAudit());
 function renderMokiCreatorVerificationQueue(){
  const host=$('mokiCreatorVerificationQueue');if(!host)return;
  const term=String($('mokiCreatorVerificationSearch')?.value||'').trim().toLowerCase();
@@ -1149,6 +1180,12 @@ function renderMokiCreatorVerificationQueue(){
   const details=document.createElement('p');details.textContent=[row.business_name,row.registration_number_masked?'Registration '+row.registration_number_masked:null,'Country '+row.country,'Identity '+row.verification_status,'Onboarding '+row.onboarding_status,'Bank '+row.provider_bank_status+(row.provider_bank_last4?' · ending '+row.provider_bank_last4:''),'Payouts '+(row.payouts_enabled?'enabled':'disabled')].filter(Boolean).join(' · ');card.append(details);
   const hint=document.createElement('p');hint.style.cssText='font-weight:600;color:#555';hint.textContent='Review guidance: '+String(row.review_hint||'manual_review');card.append(hint);
   const updated=document.createElement('small');updated.textContent='Updated '+(row.updated_at?new Date(row.updated_at).toLocaleString('en-MY'):'unknown')+(row.last_verified_at?' · Last verified '+new Date(row.last_verified_at).toLocaleString('en-MY'):'');card.append(updated);
+  const reviewSelect=document.createElement('select');reviewSelect.style.cssText='width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;margin:8px 0;background:#fff;color:#111';
+  [['review_started','Start review'],['documents_requested','Request documents'],['information_received','Documents / information received'],['manual_review_note','Add manual review note'],['review_escalated','Escalate review']].forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;reviewSelect.append(option)});
+  const reviewReason=document.createElement('textarea');reviewReason.maxLength=1000;reviewReason.rows=2;reviewReason.placeholder='Required review note / reason';reviewReason.style.cssText='width:100%;padding:9px;border:1px solid #ddd;border-radius:8px;box-sizing:border-box';
+  const reviewStatus=document.createElement('small');reviewStatus.setAttribute('role','status');reviewStatus.style.cssText='display:block;color:#555;margin:5px 0';
+  const reviewButton=document.createElement('button');reviewButton.type='button';reviewButton.textContent='Record review event';reviewButton.onclick=()=>void recordMokiCreatorVerificationReview(row.creator_id,reviewSelect.value,reviewReason.value,reviewButton,reviewStatus);
+  card.append(reviewSelect,reviewReason,reviewButton,reviewStatus);
   host.append(card);
  });
 }
@@ -1160,6 +1197,7 @@ async function loadMokiCreatorVerificationQueue(){
   if(error)throw error;if(user?.id!==uid)return;
   mokiCreatorVerificationRows=Array.isArray(data)?data:[];
   renderMokiCreatorVerificationQueue();
+  await loadMokiCreatorVerificationAudit();
  }catch(e){if(user?.id===uid)host.textContent='Verification queue unavailable: '+(e.message||'Unknown error')}
 }
 $('mokiCreatorVerificationRefresh')?.addEventListener('click',()=>void loadMokiCreatorVerificationQueue());
