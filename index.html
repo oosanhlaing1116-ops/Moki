@@ -593,8 +593,8 @@ async function loadChatPeople(){
  const p=await client.from('profiles').select('id,username,display_name').in('id',ids);
  if(user?.id!==uid)return;if(p.error){el.textContent=p.error.message;return}
  for(const x of p.data||[]){const row=document.createElement('div');row.className='person';row.dataset.peer=x.id;const info=document.createElement('div');info.className='grow';const name=document.createElement('div');name.textContent=x.display_name||x.username;const presence=document.createElement('small');presence.className='moki-online';presence.textContent=mokiOnlineUsers.has(x.id)?'● Online':'○ Offline';presence.style.color=mokiOnlineUsers.has(x.id)?'#4ade80':'#aaa';info.append(name,presence);const b=document.createElement('button');b.textContent='Chat';b.onclick=()=>openChat(x.id,name.textContent);row.append(info,b);el.append(row)}
-}
  await loadMokiGroups();
+}
 let chatRevision=0,chatBusy=false,typingChannel=null,typingPeer=null,lastTypingSent=0,typingStopTimer=null,activeReply=null;
 function stopMokiTyping(){
  if(typingStopTimer){clearTimeout(typingStopTimer);typingStopTimer=null}
