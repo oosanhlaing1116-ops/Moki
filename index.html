@@ -41,7 +41,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null;
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=350*1024*1024;
@@ -107,7 +107,7 @@ async function start(u){
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
-  stopMokiCalls(true);stopMokiTyping();
+  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
   $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
@@ -119,7 +119,7 @@ async function start(u){
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
- stopMokiCalls(true);stopMokiTyping();
+ stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
@@ -147,6 +147,7 @@ async function start(u){
   subscribeMokiChat(u.id);
   await updateChatBadge(u.id);
   subscribeMokiCalls(u.id);
+  subscribeMokiPresence(u.id);
   authReady=true;
  }catch(e){
   console.error('Moki startup error:',e);
@@ -503,6 +504,33 @@ $('acceptCallBtn').onclick=()=>acceptMokiCall();
 $('rejectCallBtn').onclick=async()=>{if(activeCall&&callPeer){try{await sendCallSignal('reject')}catch(e){console.warn(e)}}await endMokiCall(true)};
 $('endCallBtn').onclick=()=>endMokiCall();
 
+function stopMokiPresence(){
+ if(mokiPresenceChannel){void client.removeChannel(mokiPresenceChannel);mokiPresenceChannel=null}
+ mokiOnlineUsers.clear();
+}
+function refreshMokiPresenceRows(){
+ document.querySelectorAll('#chatPeople .person[data-peer]').forEach(row=>{
+  const peer=row.dataset.peer,indicator=row.querySelector('.moki-online');
+  if(indicator){indicator.textContent=mokiOnlineUsers.has(peer)?'● Online':'○ Offline';indicator.style.color=mokiOnlineUsers.has(peer)?'#4ade80':'#aaa'}
+ });
+}
+function subscribeMokiPresence(uid){
+ if(!uid||user?.id!==uid)return;
+ stopMokiPresence();
+ const channel=client.channel('moki-presence-global',{config:{presence:{key:uid}}});
+ mokiPresenceChannel=channel;
+ const sync=()=>{if(user?.id!==uid||mokiPresenceChannel!==channel)return;mokiOnlineUsers.clear();const state=channel.presenceState();for(const [key,metas] of Object.entries(state)){if((metas||[]).some(meta=>meta?.user_id&&meta.user_id!==uid))mokiOnlineUsers.add(key)}refreshMokiPresenceRows()};
+ channel.on('presence',{event:'sync'},sync);
+ channel.on('presence',{event:'join'},sync);
+ channel.on('presence',{event:'leave'},sync);
+ channel.subscribe(async status=>{
+  if(status==='SUBSCRIBED'&&user?.id===uid&&mokiPresenceChannel===channel){
+   const result=await channel.track({user_id:uid,online_at:new Date().toISOString()});
+   if(result!=='ok')console.warn('Moki presence track:',result);
+  }
+  if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki presence realtime:',status);
+ });
+}
 async function loadChatPeople(){
  if(!user)return;const uid=user.id;
  const a=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid);
@@ -512,7 +540,7 @@ async function loadChatPeople(){
  if(!ids.length){el.textContent='Chat လုပ်ရန် သူငယ်ချင်းအရင် Add လုပ်ပါ။';return}
  const p=await client.from('profiles').select('id,username,display_name').in('id',ids);
  if(user?.id!==uid)return;if(p.error){el.textContent=p.error.message;return}
- for(const x of p.data||[]){const row=document.createElement('div');row.className='person';const name=document.createElement('div');name.className='grow';name.textContent=x.display_name||x.username;const b=document.createElement('button');b.textContent='Chat';b.onclick=()=>openChat(x.id,name.textContent);row.append(name,b);el.append(row)}
+ for(const x of p.data||[]){const row=document.createElement('div');row.className='person';row.dataset.peer=x.id;const info=document.createElement('div');info.className='grow';const name=document.createElement('div');name.textContent=x.display_name||x.username;const presence=document.createElement('small');presence.className='moki-online';presence.textContent=mokiOnlineUsers.has(x.id)?'● Online':'○ Offline';presence.style.color=mokiOnlineUsers.has(x.id)?'#4ade80':'#aaa';info.append(name,presence);const b=document.createElement('button');b.textContent='Chat';b.onclick=()=>openChat(x.id,name.textContent);row.append(info,b);el.append(row)}
 }
 let chatRevision=0,chatBusy=false,typingChannel=null,typingPeer=null,lastTypingSent=0,typingStopTimer=null;
 function stopMokiTyping(){
