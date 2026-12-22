@@ -1093,14 +1093,14 @@ function subscribeMokiFriends(uid){
    const row=payload.new||{};
    if(row.requester_id!==uid&&row.addressee_id!==uid)return;
    if(friendRealtimeRefreshTimer)clearTimeout(friendRealtimeRefreshTimer);
-   friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid)void loadFriends()},180);
+   friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid){void loadFriends();if(!$('chat').classList.contains('hidden')){void loadMokiInboxSummary();void loadMokiInboxStoryFriends()}}},180);
   })
   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'friendships'},payload=>{
    if(user?.id!==uid)return;
    const row=payload.new||{};
    if(row.requester_id!==uid&&row.addressee_id!==uid)return;
    if(friendRealtimeRefreshTimer)clearTimeout(friendRealtimeRefreshTimer);
-   friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid)void loadFriends()},180);
+   friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid){void loadFriends();if(!$('chat').classList.contains('hidden')){void loadMokiInboxSummary();void loadMokiInboxStoryFriends()}}},180);
   })
   .subscribe(status=>{updateMokiRealtimeStatus(uid,'Friends',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki friends realtime:',status)});
 }
@@ -1482,7 +1482,7 @@ function subscribeMokiNotifications(uid){
     showMokiInAppNotification(payload.new);
     void showMokiBrowserNotification(payload.new);
    }
-   scheduleMokiRealtimeRefresh(uid,'notifications',()=>loadNotifications());
+   scheduleMokiRealtimeRefresh(uid,'notifications',()=>{void loadNotifications();if(!$('chat').classList.contains('hidden'))void loadMokiInboxSummary()});
   })
   .subscribe(status=>{updateMokiRealtimeStatus(uid,'Notifications',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
 }
