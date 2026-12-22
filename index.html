@@ -1030,7 +1030,7 @@ $('mokiPayoutStagingAllocate').onclick=async()=>{
  if(!confirm('Request CHIP Send STAGING budget allocation of RM'+amount.toFixed(2)+'? CHIP approver email approval may be required. This is not a creator transfer.'))return;
  button.disabled=true;$('mokiPayoutStagingStatus').textContent='Requesting CHIP staging budget allocation…';
  try{
-  const {data,error}=await client.functions.invoke('moki-chip-send-payout',{body:{action:'allocate',request_id:'00000000-0000-4000-8000-000000000000',amount}});
+  const {data,error}=await client.functions.invoke('moki-chip-send-payout',{body:{action:'allocate',amount}});
   if(error)throw error;
   if(user?.id!==uid)return;
   const a=data?.allocation||{};
