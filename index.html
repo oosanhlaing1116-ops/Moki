@@ -8,13 +8,14 @@
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#10101c;--panel:#202036;--panel2:#292943;--accent:#8b5cf6;--muted:#b8b8ca;--line:#393952}
-*{box-sizing:border-box}#mokiNetworkStatus{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:10001;padding:10px 14px;text-align:center;font-size:13px;font-weight:600;box-shadow:0 3px 14px #0005}#mokiNetworkStatus[data-state="offline"]{background:#991b1b;color:#fff}#mokiNetworkStatus[data-state="online"]{background:#166534;color:#fff}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,sans-serif}button,input,textarea{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.5}input,textarea{width:100%;background:#171729;color:white;border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0}textarea{resize:vertical;min-height:76px}small,.muted{color:var(--muted)}header{position:sticky;top:0;z-index:5;background:#171729ed;border-bottom:1px solid var(--line);padding:12px max(16px,calc((100% - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:25px;color:#c4b5fd}.wrap{max-width:900px;margin:auto;padding:18px 14px 90px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.auth{max-width:430px;margin:35px auto}.tabs{display:flex;gap:7px;overflow:auto;padding:8px 0}.tabs button{white-space:nowrap;background:var(--panel2)}.tabs button.active{background:var(--accent)}.row{display:flex;align-items:center;gap:10px}.row>*{min-width:0}.grow{flex:1}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#45415d;display:grid;place-items:center;font-weight:bold}.post-media{max-width:100%;max-height:460px;border-radius:12px;margin-top:10px}.post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.post-actions button,.secondary{background:var(--panel2)}.post-actions .liked{background:#6d28d9}.hidden{display:none!important}.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.person:last-child{border:0}.badge{background:#dc2626;border-radius:99px;padding:2px 7px;font-size:12px}.comment{padding:8px 0;border-top:1px solid var(--line)}.chatbox{height:48vh;overflow:auto;background:#171729;border-radius:12px;padding:12px}.bubble{max-width:80%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#34344e}.mine{margin-left:auto;background:#6338b8}.notice{padding:10px;border-bottom:1px solid var(--line)}.error{color:#fca5a5}.success{color:#86efac}a{color:#c4b5fd}#callPanel{position:relative}#callPanel video{object-fit:cover}#remoteCallVideo{min-height:180px}@media(min-width:700px){.feedgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.feedgrid aside{position:sticky;top:78px;align-self:start}}
+*{box-sizing:border-box}#mokiRealtimeStatus{position:fixed;top:calc(env(safe-area-inset-top,0px) + 42px);left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:10000;padding:9px 14px;text-align:center;font-size:12px;font-weight:600;background:#92400e;color:#fff;box-shadow:0 3px 14px #0005}#mokiNetworkStatus{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:10001;padding:10px 14px;text-align:center;font-size:13px;font-weight:600;box-shadow:0 3px 14px #0005}#mokiNetworkStatus[data-state="offline"]{background:#991b1b;color:#fff}#mokiNetworkStatus[data-state="online"]{background:#166534;color:#fff}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,sans-serif}button,input,textarea{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.5}input,textarea{width:100%;background:#171729;color:white;border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0}textarea{resize:vertical;min-height:76px}small,.muted{color:var(--muted)}header{position:sticky;top:0;z-index:5;background:#171729ed;border-bottom:1px solid var(--line);padding:12px max(16px,calc((100% - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:25px;color:#c4b5fd}.wrap{max-width:900px;margin:auto;padding:18px 14px 90px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.auth{max-width:430px;margin:35px auto}.tabs{display:flex;gap:7px;overflow:auto;padding:8px 0}.tabs button{white-space:nowrap;background:var(--panel2)}.tabs button.active{background:var(--accent)}.row{display:flex;align-items:center;gap:10px}.row>*{min-width:0}.grow{flex:1}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#45415d;display:grid;place-items:center;font-weight:bold}.post-media{max-width:100%;max-height:460px;border-radius:12px;margin-top:10px}.post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.post-actions button,.secondary{background:var(--panel2)}.post-actions .liked{background:#6d28d9}.hidden{display:none!important}.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.person:last-child{border:0}.badge{background:#dc2626;border-radius:99px;padding:2px 7px;font-size:12px}.comment{padding:8px 0;border-top:1px solid var(--line)}.chatbox{height:48vh;overflow:auto;background:#171729;border-radius:12px;padding:12px}.bubble{max-width:80%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#34344e}.mine{margin-left:auto;background:#6338b8}.notice{padding:10px;border-bottom:1px solid var(--line)}.error{color:#fca5a5}.success{color:#86efac}a{color:#c4b5fd}#callPanel{position:relative}#callPanel video{object-fit:cover}#remoteCallVideo{min-height:180px}@media(min-width:700px){.feedgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.feedgrid aside{position:sticky;top:78px;align-self:start}}
 body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{display:none}body:has(#app:not(.hidden)) .wrap{padding:0;max-width:600px}.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:20;background:#080808;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}.tabs button{background:none;font-size:12px;flex:1;padding:4px;color:#aaa}.tabs button.active{background:none;color:white}.tabs b{display:block;font-size:24px}.tabs [data-tab=upload] b{background:white;color:black;border-radius:8px;width:40px;margin:auto}.tab:not(#feed){padding:12px 12px 90px}#feedbar{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:8;text-align:center;padding:12px;background:linear-gradient(#0009,transparent)}#feedbar button{background:transparent;color:#aaa}#feedbar button.active{color:white;border-bottom:2px solid white}#posts{height:calc(100dvh - 65px - env(safe-area-inset-bottom));overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}#posts article{position:relative;height:100%;margin:0;border:0;border-radius:0;padding:0;background:#111;scroll-snap-align:start;overflow:hidden}#posts .post-media{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0;background:#000}#posts article>.row{position:absolute;bottom:112px;left:14px;right:78px;z-index:2;text-shadow:0 1px 5px black;align-items:center}#posts article>p{position:absolute;bottom:45px;left:14px;right:80px;z-index:2;text-shadow:0 1px 5px black}#posts .post-actions{position:absolute;right:8px;bottom:65px;z-index:3;flex-direction:column}#posts .post-actions button{background:#0009;border:1px solid #ffffff22;min-width:48px;min-height:48px;border-radius:50%;font-size:13px}#posts .post-actions .liked{color:#ff416c}#feedbar #soundToggle{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));background:#171717b8;border:1px solid #ffffff30;border-radius:24px;padding:7px 11px;color:#fff;font-size:12px;backdrop-filter:blur(8px)}#posts .post-actions .sound-toggle{background:#0009;border:1px solid #ffffff30;color:#fff;font-size:20px}#posts video{object-fit:cover}#feedbar{background:linear-gradient(#000b,transparent);padding-top:calc(12px + env(safe-area-inset-top))}#posts article:after{content:'';position:absolute;inset:55% 0 0;pointer-events:none;background:linear-gradient(transparent,#0008)}#posts .post-actions .liked{color:#ff416c}#posts article>div[id^=comments-]{position:absolute;bottom:0;left:0;right:0;z-index:5;background:#222;padding:15px;max-height:65%;overflow:auto}#posts>div.card{margin:85px 16px}#posts{overscroll-behavior-y:contain}#posts article{scroll-snap-stop:always}#posts .post-actions button:active{transform:scale(.92)}
 #profile .profile-head{text-align:center}#profile .profile-head .avatar{width:96px;height:96px;margin:12px auto}#profile .profile-head b{font-size:22px}#myVideos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}#myVideos button{padding:0;border-radius:0;overflow:hidden;aspect-ratio:3/4;background:#222;position:relative}#myVideos video,#myVideos img{width:100%;height:100%;object-fit:cover}#myVideos small{position:absolute;bottom:4px;left:5px;color:white;background:#0009}#profileStats b{font-size:20px}</style>
 </head>
 <body>
 <header><strong>Moki</strong><span id="topUser" class="muted"></span><button id="logout" class="hidden">Logout</button></header>
 <div id="mokiNetworkStatus" role="status" aria-live="polite" hidden></div>
+<div id="mokiRealtimeStatus" role="status" aria-live="polite" hidden></div>
 <div class="wrap">
 <p id="sessionLoading" role="status" style="text-align:center">Moki — Loading account…</p><section id="auth" class="auth card hidden">
 <h2>Welcome to Moki</h2><p class="muted">မိတ်ဆွေများနှင့် ချိတ်ဆက်မျှဝေပါ။</p>
@@ -45,6 +46,21 @@ const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXB
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
 let mokiNetworkStatusTimer=null,mokiReconnectRefreshTimer=null;
+const mokiRealtimeIssues=new Map();
+function updateMokiRealtimeStatus(uid,label,status){
+ if(!uid||user?.id!==uid)return;
+ if(status==='SUBSCRIBED')mokiRealtimeIssues.delete(label);
+ else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')mokiRealtimeIssues.set(label,status);
+ else return; // Ignore CLOSED: channels are intentionally removed during logout/rebuild.
+ const bar=$('mokiRealtimeStatus');if(!bar)return;
+ if(mokiRealtimeIssues.size){
+  const names=[...mokiRealtimeIssues.keys()].slice(0,3).join('၊ ');
+  bar.textContent='Realtime ချိတ်ဆက်မှု ပြဿနာရှိနေသည် ('+mokiRealtimeIssues.size+'): '+names+' · ပြန်လည်ချိတ်ဆက်ရန် ကြိုးစားနေသည်';
+  bar.hidden=false;
+ }else{
+  bar.hidden=true;bar.textContent='';
+ }
+}
 async function refreshMokiAfterReconnect(){
  const uid=user?.id;if(!uid||!navigator.onLine||!authReady||profile?.account_status==='suspended')return;
  // Rebuild every authenticated realtime channel after the browser regains network.
@@ -222,7 +238,7 @@ function subscribeMokiAccountStatus(uid){
    profile=next;startingUserId=null;void start(user);
   }
  });
- channel.subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki account status realtime:',status)});
+ channel.subscribe(status=>{updateMokiRealtimeStatus(uid,'Account',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki account status realtime:',status)});
 }
 async function start(u){
  $('sessionLoading').classList.add('hidden');
@@ -751,7 +767,7 @@ function subscribeMokiFriends(uid){
    if(friendRealtimeRefreshTimer)clearTimeout(friendRealtimeRefreshTimer);
    friendRealtimeRefreshTimer=setTimeout(()=>{friendRealtimeRefreshTimer=null;if(user?.id===uid)void loadFriends()},180);
   })
-  .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki friends realtime:',status)});
+  .subscribe(status=>{updateMokiRealtimeStatus(uid,'Friends',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki friends realtime:',status)});
 }
 async function loadFriends(){
  if(!user?.id)return;
@@ -1032,7 +1048,7 @@ function subscribeMokiFollows(uid){
   if(row.follower_id===uid||row.following_id===uid)void refreshMokiFollowStats(uid);
   if(row.follower_id===uid){document.querySelectorAll('#posts article').forEach(article=>{if(article.dataset.owner!==row.following_id)return;const b=article.querySelector('.feed-follow');if(b){b.textContent='Follow +';b.setAttribute('aria-pressed','false')}})}
  })
- .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki follows realtime:',status)});
+ .subscribe(status=>{updateMokiRealtimeStatus(uid,'Follows',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki follows realtime:',status)});
 }
 function subscribeMokiEngagement(uid){
  if(!uid||user?.id!==uid)return;
@@ -1055,7 +1071,7 @@ function subscribeMokiEngagement(uid){
   let name='Member';if(row.user_id===uid)name='You';else{const p=await client.from('profiles').select('username,display_name').eq('id',row.user_id).maybeSingle();name=p.data?.display_name||p.data?.username||name}
   const item=document.createElement('div');item.className='comment';item.dataset.commentId=row.id;const strong=document.createElement('b');strong.textContent=name+' ';item.append(strong,document.createTextNode(row.content||''));const meta=document.createElement('div'),small=document.createElement('small');small.textContent=time(row.created_at);meta.append(small);item.append(meta);list.append(item);
  })
- .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki engagement realtime:',status)});
+ .subscribe(status=>{updateMokiRealtimeStatus(uid,'Engagement',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki engagement realtime:',status)});
 }
 function subscribeMokiFeed(uid){
  if(!uid||user?.id!==uid)return;
@@ -1072,7 +1088,7 @@ function subscribeMokiFeed(uid){
    const id=payload.old?.id;if(!id)return;
    $('posts').querySelector('[data-post-id="'+id+'"]')?.remove();
   })
-  .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki feed realtime:',status)});
+  .subscribe(status=>{updateMokiRealtimeStatus(uid,'Feed',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki feed realtime:',status)});
 }
 let mokiNotificationToastTimer=null;
 function showMokiInAppNotification(row){
@@ -1101,7 +1117,7 @@ function subscribeMokiNotifications(uid){
    if(payload.eventType==='INSERT'){showMokiInAppNotification(payload.new);showMokiBrowserNotification(payload.new)}
    void loadNotifications();
   })
-  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
+  .subscribe(status=>{updateMokiRealtimeStatus(uid,'Notifications',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki notification realtime:',status)});
 }
 function stopMokiChat(){if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}}
 async function handleMokiBlockRealtime(payload,uid){
@@ -1193,7 +1209,7 @@ function subscribeMokiChat(uid){
   .on('postgres_changes',{event:'*',schema:'public',table:'moki_blocks'},payload=>{
    if(user?.id===uid)void handleMokiBlockRealtime(payload,uid);
   })
-  .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki chat realtime:',status)});
+  .subscribe(status=>{updateMokiRealtimeStatus(uid,'Chat',status);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki chat realtime:',status)});
 }
 
 let activeCall=null,callPeer=null,callType=null,callPc=null,localCallStream=null,incomingCall=null;
@@ -1282,7 +1298,7 @@ function subscribeMokiCalls(uid){
    void endMokiCall(true);
   }
  })
- .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki call realtime:',status)});
+ .subscribe(status=>{updateMokiRealtimeStatus(uid,'Calls',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki call realtime:',status)});
 }
 async function startMokiCall(type){
  const peer=activeChat,uid=user?.id;
@@ -1393,7 +1409,7 @@ function subscribeMokiPresence(uid){
    const result=await channel.track({user_id:uid,online_at:new Date().toISOString()});
    if(result!=='ok')console.warn('Moki presence track:',result);
   }
-  if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki presence realtime:',status);
+  updateMokiRealtimeStatus(uid,'Presence',status);if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki presence realtime:',status);
  });
 }
 
