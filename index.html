@@ -14,7 +14,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <body>
 <header><strong>Moki</strong><span id="topUser" class="muted"></span><button id="logout" class="hidden">Logout</button></header>
 <div class="wrap">
-<section id="auth" class="auth card">
+<p id="sessionLoading" role="status" style="text-align:center">Moki — Loading account…</p><section id="auth" class="auth card hidden">
 <h2>Welcome to Moki</h2><p class="muted">မိတ်ဆွေများနှင့် ချိတ်ဆက်မျှဝေပါ။</p>
 <button id="google" style="width:100%;background:#fff;color:#222">Continue with Google</button>
 <hr style="border-color:var(--line);margin:18px 0">
@@ -32,7 +32,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 </div></div>
 <script>
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
-const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
@@ -71,6 +71,7 @@ async function ensureProfile(u){
  const ins=await client.from('profiles').insert(row).select().single();if(ins.error)throw ins.error;profile=ins.data;
 }
 async function start(u){
+ $('sessionLoading').classList.add('hidden');
  if(!u){
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
   $('auth').classList.remove('hidden');$('app').classList.add('hidden');
@@ -192,14 +193,30 @@ $('sendForm').onsubmit=async e=>{e.preventDefault();const content=$('messageText
 $('saveProfile').onclick=async()=>{say('profileMsg','Saving…');try{let avatar_url=profile.avatar_url;const file=$('avatarFile').files[0];if(file){if(file.size>10*1024*1024)throw Error('Profile photo 10MB အောက်သာ တင်နိုင်ပါတယ်။');const path=user.id+'/avatar-'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const up=await client.storage.from('moki-media').upload(path,file);if(up.error)throw up.error;avatar_url=client.storage.from('moki-media').getPublicUrl(path).data.publicUrl}const username=$('username').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);if(r.error)throw r.error;await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success')}catch(e){say('profileMsg',e.message,'error')}};
 // Keep Supabase auth callbacks synchronous. Starting profile/feed queries inside
 // onAuthStateChange can deadlock Supabase's auth lock and leave Login stuck.
-client.auth.onAuthStateChange((event,s)=>{
- const nextUser=s?.user||null;
- if(nextUser){
-  setTimeout(()=>{void start(nextUser)},0);
- }else if(event==='SIGNED_OUT'||event==='INITIAL_SESSION'){
-  setTimeout(()=>{void start(null)},0);
+let authRevision=0;
+async function restoreSession(){
+ const revision=authRevision;
+ try{
+  const {data,error}=await client.auth.getSession();
+  if(revision!==authRevision)return;
+  if(error)throw error;
+  await start(data.session?.user||null);
+ }catch(e){
+  if(revision!==authRevision)return;
+  $('sessionLoading').textContent='Account connection failed. Tap to retry.';
+  $('sessionLoading').onclick=restoreSession;
  }
+}
+client.auth.onAuthStateChange((event,s)=>{
+ if(event==='INITIAL_SESSION')return;
+ const revision=++authRevision;
+ setTimeout(()=>{
+  if(revision!==authRevision)return;
+  if(s?.user)void start(s.user);
+  else if(event==='SIGNED_OUT')void start(null);
+ },0);
 });
+void restoreSession();
 let previewURL;for(const id of ['postFile','recordVideo'])$(id).addEventListener('change',()=>{const f=$(id).files[0];if(!f)return;$(id==='postFile'?'recordVideo':'postFile').value='';if(previewURL)URL.revokeObjectURL(previewURL);previewURL=URL.createObjectURL(f);const isImage=f.type.startsWith('image/');$('previewVideo').hidden=isImage;$('previewImage').hidden=!isImage;if(isImage){$('previewImage').src=previewURL;$('previewVideo').pause();$('previewVideo').removeAttribute('src');$('previewVideo').load()}else{$('previewVideo').src=previewURL;$('previewVideo').load()}});
 const originalFeed=loadFeed;loadFeed=async function(){await originalFeed();document.querySelectorAll('#posts article').forEach(a=>{const actions=a.querySelector('.post-actions');const comment=actions?.querySelector('button:nth-child(2)');const id=comment?.getAttribute('onclick')?.match(/[a-f0-9-]{36}/i)?.[0];if(!id)return;const video=a.querySelector('video');if(video&&!actions.querySelector('.sound-toggle')){video.muted=!mokiSoundEnabled;video.playsInline=true;video.setAttribute('autoplay','');if(video.muted)video.setAttribute('muted','');else video.removeAttribute('muted');video.setAttribute('loop','');const sound=document.createElement('button');sound.type='button';sound.className='sound-toggle';sound.textContent=video.muted?'🔇':'🔊';sound.title=video.muted?'အသံဖွင့်ရန်':'အသံပိတ်ရန်';sound.setAttribute('aria-label','အသံဖွင့်ရန်');sound.onclick=async event=>{event.preventDefault();event.stopPropagation();video.muted=!video.muted;mokiSoundEnabled=!video.muted;document.querySelectorAll('#posts video').forEach(v=>{v.muted=!mokiSoundEnabled});sound.textContent=video.muted?'🔇':'🔊';sound.title=video.muted?'အသံဖွင့်ရန်':'အသံပိတ်ရန်';sound.setAttribute('aria-label',sound.title);if(!video.muted){try{await video.play()}catch(e){video.muted=true;sound.textContent='🔇';sound.title='အသံဖွင့်ရန်';sound.setAttribute('aria-label','အသံဖွင့်ရန်')}}};video.addEventListener('volumechange',()=>{sound.textContent=video.muted?'🔇':'🔊';sound.title=video.muted?'အသံဖွင့်ရန်':'အသံပိတ်ရန်';sound.setAttribute('aria-label',sound.title)});video.addEventListener('play',()=>{document.querySelectorAll('#posts video').forEach(other=>{if(other!==video)other.pause()})});actions.append(sound)}const share=document.createElement('button');share.textContent='↗';share.title='Share video';share.onclick=async()=>{const url=new URL(location.href);url.searchParams.set('video',id);try{if(navigator.share)await navigator.share({title:'Moki video',url:url.href});else{await navigator.clipboard.writeText(url.href);alert('Link copied')}}catch(e){if(e.name!=='AbortError')alert(e.message)}};actions.append(share);const owner=a.dataset.owner;if(owner&&owner!==user.id&&!a.querySelector('.feed-follow')){const follow=document.createElement('button');follow.className='feed-follow';follow.textContent='Follow +';follow.onclick=()=>toggleFollow(owner,false);a.querySelector('.row')?.append(follow)}if(video){video.controls=false;video.addEventListener('click',()=>{if(video.paused)video.play().catch(()=>{});else video.pause()});let lastTap=0;video.addEventListener('touchend',()=>{const now=Date.now();if(now-lastTap<280){const like=actions.querySelector('button');if(like&&!like.classList.contains('liked'))like.click()}lastTap=now},{passive:true})}});const target=new URLSearchParams(location.search).get('video');if(target){const el=$('comments-'+target);if(el)el.closest('article')?.scrollIntoView({block:'start'})}};
 </script>
