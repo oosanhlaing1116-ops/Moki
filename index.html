@@ -352,10 +352,10 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <div id="mokiPayoutBusinessFields" class="hidden">
    <label for="mokiPayoutBusinessName">Registered business name</label>
    <input id="mokiPayoutBusinessName" maxlength="180" autocomplete="organization" placeholder="Business name" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
-   <label for="mokiPayoutBusinessReg">SSM / business registration number</label>
+   <label for="mokiPayoutBusinessReg">Business registration number</label>
    <input id="mokiPayoutBusinessReg" maxlength="80" placeholder="Registration number" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:6px 0 12px">
   </div>
-  <p style="font-size:12px;color:#777">မှတ်ချက် — Malaysia ရှိ Payment Provider အချို့က Individual Creator များအတွက် SSM Sole Proprietor မှတ်ပုံတင်ထားရန် လိုအပ်နိုင်သည်။ Provider အတည်ပြုပြီးမှ KYC/Payout ဆက်ဖွင့်မည်။</p>
+  <p style="font-size:12px;color:#777">Business registration number ကို သင့်လုပ်ငန်း မှတ်ပုံတင်ထားသည့် နိုင်ငံ/အာဏာပိုင်အဖွဲ့က ထုတ်ပေးထားသည့်အတိုင်း ဖြည့်ပါ။ Individual Creator အတွက် Business registration မလိုပါ။ Payout settlement ကို လက်ရှိ MYR / Malaysia bank အတွက် ပြင်ဆင်ထားပြီး Provider ၏ နိုင်ငံသား၊ နေထိုင်ခွင့်နှင့် လုပ်ငန်းအရည်အချင်းစစ်ဆေးမှုကို သီးခြားအတည်ပြုရပါမည်။</p>
   <button id="mokiPayoutProfileSave" type="button" style="width:100%">Save payout profile</button>
   <div style="border-top:1px solid #ddd;margin-top:14px;padding-top:12px">
    <h4>Private verification documents</h4>
@@ -370,6 +370,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
    <div id="mokiCreatorProfileVerificationStatus" style="font-size:12px;margin:8px 0;color:#555">Verification status loads securely.</div><div id="mokiCreatorDocumentList" style="font-size:12px;margin-top:8px">Your uploaded documents will appear here.</div>
   </div>
   <p id="mokiPayoutProfileStatus" role="status" aria-live="polite" style="font-size:13px;color:#666">Payout verification has not started.</p>
+  <div id="mokiCreatorPayoutProfileHistory" style="font-size:12px;color:#666;margin:8px 0">Profile activity history will appear here.</div>
   <p id="mokiPayoutProfileProvider" style="font-size:12px;color:#777">Payment provider: not selected · Withdrawals disabled</p>
   <hr style="border:0;border-top:1px solid #eee;margin:16px 0">
   <h3>Verify Malaysian bank account · CHIP Send</h3>
@@ -1491,6 +1492,24 @@ async function requestMokiPayout(){
  }catch(e){if(user?.id===uid)status.textContent='Payout request unavailable: '+e.message}
  finally{button.disabled=false;await loadMokiPayoutProfile()}
 }
+async function loadMokiCreatorPayoutProfileHistory(){
+ const uid=user?.id,host=$('mokiCreatorPayoutProfileHistory');if(!uid||!host)return;
+ host.textContent='Loading profile activity…';
+ try{
+  const {data,error}=await client.rpc('moki_creator_list_payout_profile_events');
+  if(error)throw error;if(user?.id!==uid)return;
+  const rows=Array.isArray(data)?data:[];
+  host.replaceChildren();
+  const title=document.createElement('strong');title.textContent='Profile activity & change history';host.append(title);
+  if(!rows.length){const empty=document.createElement('p');empty.textContent='No profile changes recorded yet.';host.append(empty);return}
+  rows.slice(0,10).forEach(item=>{
+   const line=document.createElement('p');line.style.cssText='margin:5px 0;padding:6px 0;border-bottom:1px solid #eee';
+   const fields=Array.isArray(item.changed_fields)?item.changed_fields.map(v=>String(v).replaceAll('_',' ')).join(', '):'';
+   line.textContent=String(item.event_type||'profile event').replaceAll('_',' ')+' · '+String(item.creator_type||'').toUpperCase()+' · '+new Date(item.created_at).toLocaleString('en-MY')+(fields?' · Fields: '+fields:'');
+   host.append(line);
+  });
+ }catch(e){if(user?.id===uid)host.textContent='Profile history unavailable: '+(e.message||'Unknown error')}
+}
 async function loadMokiPayoutProfile(){
  const uid=user?.id,status=$('mokiPayoutProfileStatus');if(!uid)return;
  status.textContent='Loading payout profile…';
@@ -1502,6 +1521,7 @@ async function loadMokiPayoutProfile(){
    $('mokiPayoutCreatorType').value=p.creator_type||'individual';
    $('mokiPayoutLegalName').value=p.legal_name||'';
    $('mokiPayoutBusinessName').value=p.business_name||'';
+   $('mokiPayoutBusinessReg').value=p.business_registration_number||'';
    syncMokiPayoutType();
    $('mokiPayoutProfileStatus').textContent='Verification: '+(p.verification_status||p.onboarding_status||'pending')+'. Payouts remain disabled until provider approval.';
    $('mokiPayoutProfileProvider').textContent='Provider: '+(p.provider||'not selected')+' · Payouts enabled: '+(p.payouts_enabled?'Yes':'No');
@@ -1528,6 +1548,7 @@ async function loadMokiPayoutProfile(){
    $('mokiPayoutRequest').textContent='Request withdrawal · Locked until approval';
    await loadMokiPayoutSummary();
   }
+  await loadMokiCreatorPayoutProfileHistory();
  }catch(e){if(user?.id===uid)status.textContent='Unable to load payout profile: '+e.message}
 }
 async function saveMokiPayoutProfile(){
@@ -1540,9 +1561,10 @@ async function saveMokiPayoutProfile(){
  try{
   const {data,error}=await client.rpc('moki_submit_creator_payout_profile',{p_creator_type:type,p_legal_name:legal,p_business_name:type==='business'?business:null,p_business_registration_number:type==='business'?reg:null});
   if(error)throw error;if(user?.id!==uid)return;
-  status.textContent='Profile saved. Provider verification is still pending; real-money withdrawals are not enabled yet.';
+  status.textContent='Profile saved securely. Profile changes are recorded in the audit history. Provider verification is pending; withdrawals remain disabled.';
   $('mokiPayoutProfileProvider').textContent='Provider: pending selection · Payouts enabled: No';
   await loadMokiPayoutProfile();
+  await loadMokiCreatorPayoutProfileHistory();
  }catch(e){if(user?.id===uid)status.textContent='Could not save payout profile: '+e.message}
  finally{button.disabled=false}
 }
