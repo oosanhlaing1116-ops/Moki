@@ -42,7 +42,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null;const mokiOnlineUsers=new Set();
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null,followRealtimeChannel=null;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=50*1024*1024;
@@ -138,7 +138,7 @@ async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
-  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
+  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
@@ -151,7 +151,7 @@ async function start(u){
   return;
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
- if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
+ if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
  user=u;startingUserId=u.id;authReady=false;
@@ -177,6 +177,7 @@ async function start(u){
   await loadFeed();
   subscribeMokiFeed(u.id);
   subscribeMokiEngagement(u.id);
+  subscribeMokiFollows(u.id);
   await loadFriends();
   await loadNotifications();
   subscribeMokiNotifications(u.id);
@@ -648,9 +649,32 @@ function updateMokiEngagementButton(postId,which,delta){
  const m=btn.textContent.match(/(\\d+)/);const n=Math.max(0,Number(m?.[1]||0)+delta);
  btn.textContent=which===1?'♥ '+n:'Comments ('+n+')';
 }
+async function refreshMokiFollowStats(uid){
+ if(!uid||user?.id!==uid)return;
+ const [followers,following]=await Promise.all([client.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',uid),client.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',uid)]);
+ if(user?.id!==uid)return;
+ if(!followers.error)$('myFollowerCount').textContent=followers.count??0;
+ if(!following.error)$('myFollowingCount').textContent=following.count??0;
+}
+function subscribeMokiFollows(uid){
+ if(!uid||user?.id!==uid)return;
+ if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
+ followRealtimeChannel=client.channel('moki-follows-'+uid)
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'follows'},payload=>{
+  if(user?.id!==uid)return;const row=payload.new||{};if(!row.follower_id||!row.following_id)return;
+  if(row.follower_id===uid||row.following_id===uid)void refreshMokiFollowStats(uid);
+  if(row.follower_id===uid){document.querySelectorAll('#posts article').forEach(article=>{if(article.dataset.owner!==row.following_id)return;const b=article.querySelector('.feed-follow');if(b){b.textContent='Following ✓';b.setAttribute('aria-pressed','true')}})}
+ })
+ .on('postgres_changes',{event:'DELETE',schema:'public',table:'follows'},payload=>{
+  if(user?.id!==uid)return;const row=payload.old||{};if(!row.follower_id||!row.following_id)return;
+  if(row.follower_id===uid||row.following_id===uid)void refreshMokiFollowStats(uid);
+  if(row.follower_id===uid){document.querySelectorAll('#posts article').forEach(article=>{if(article.dataset.owner!==row.following_id)return;const b=article.querySelector('.feed-follow');if(b){b.textContent='Follow +';b.setAttribute('aria-pressed','false')}})}
+ })
+ .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki follows realtime:',status)});
+}
 function subscribeMokiEngagement(uid){
  if(!uid||user?.id!==uid)return;
- if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
+ if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
  feedEngagementChannel=client.channel('moki-engagement-'+uid)
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'post_likes'},payload=>{
   if(user?.id!==uid)return;const row=payload.new||{};if(!row.post_id)return;
