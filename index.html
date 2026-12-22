@@ -4487,6 +4487,40 @@ adminButton.onclick=async()=>{
  const refreshLedgerAudit=document.createElement('button');refreshLedgerAudit.type='button';refreshLedgerAudit.className='secondary';refreshLedgerAudit.textContent='Refresh ledger reconciliation';refreshLedgerAudit.style.marginTop='10px';refreshLedgerAudit.onclick=()=>void loadMoneyLedgerReconciliation();ledgerAuditBox.append(refreshLedgerAudit);
  grid.append(ledgerAuditBox);
  await loadMoneyLedgerReconciliation();
+ const diamondAuditBox=document.createElement('section');diamondAuditBox.className='card';diamondAuditBox.style.gridColumn='1 / -1';
+ const diamondAuditTitle=document.createElement('h3');diamondAuditTitle.textContent='Creator Diamonds · TEST Ledger Audit';diamondAuditBox.append(diamondAuditTitle);
+ const diamondAuditIntro=document.createElement('p');diamondAuditIntro.textContent='Compares each creator test-Diamond balance with its append-only gift credit ledger, checks every test gift has exactly one matching credit, and detects orphan ledger entries. Test Diamonds are not cash.';diamondAuditBox.append(diamondAuditIntro);
+ const diamondAuditStatus=document.createElement('p');diamondAuditStatus.textContent='Loading Diamonds audit…';diamondAuditBox.append(diamondAuditStatus);
+ const diamondAuditMetrics=document.createElement('div');diamondAuditMetrics.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px';diamondAuditBox.append(diamondAuditMetrics);
+ const diamondAuditRows=document.createElement('div');diamondAuditRows.style.cssText='display:grid;gap:8px;margin-top:12px';diamondAuditBox.append(diamondAuditRows);
+ async function loadDiamondLedgerReconciliation(){
+  diamondAuditStatus.textContent='Checking test gift and Diamond ledgers…';diamondAuditMetrics.replaceChildren();diamondAuditRows.replaceChildren();
+  try{
+   const {data:report,error:reportError}=await client.rpc('moki_admin_get_creator_diamond_reconciliation',{p_limit:100});
+   if(reportError)throw reportError;if(user?.id!==uid)return;
+   const summary=report?.summary||{};
+   diamondAuditStatus.textContent='Generated: '+(report?.generated_at?new Date(report.generated_at).toLocaleString():'Unknown')+' · '+(summary.issue_count??0)+' issue(s) found.';
+   [['Test gifts',summary.test_gift_count],['Diamond creators',summary.diamond_creators],['Diamond ledger entries',summary.diamond_ledger_entries],['Total issues',summary.issue_count],['High severity',summary.high_severity_count]].forEach(([label,value])=>{
+    const tile=document.createElement('div');tile.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px';
+    const small=document.createElement('small');small.textContent=label;small.style.cssText='display:block;color:#666';
+    const strong=document.createElement('strong');strong.textContent=String(value??0);strong.style.cssText='display:block;font-size:20px;margin-top:4px';
+    tile.append(small,strong);diamondAuditMetrics.append(tile);
+   });
+   const labels={test_diamond_balance_mismatch:'Creator Diamond balance differs from gift ledger',test_gift_missing_or_mismatched_diamond_credit:'Test gift is missing or has an incorrect Diamond credit',orphan_test_diamond_ledger_entry:'Diamond ledger entry has no matching test gift'};
+   const issues=Array.isArray(report?.issues)?report.issues:[];
+   if(!issues.length){const empty=document.createElement('p');empty.textContent='No test-Diamond reconciliation issues detected.';diamondAuditRows.append(empty)}
+   issues.forEach(item=>{
+    const row=document.createElement('div');row.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px;min-width:0';
+    const heading=document.createElement('strong');heading.textContent=(item.severity||'review').toUpperCase()+' · '+(labels[item.issue_code]||item.issue_code);row.append(heading);
+    const meta=document.createElement('p');meta.style.cssText='font-size:12px;color:#666;margin:6px 0';meta.textContent=(item.user_id?'Creator '+String(item.user_id).slice(0,8)+'… · ':'')+(item.related_id?'Gift/ledger '+String(item.related_id).slice(0,8)+'…':'');row.append(meta);
+    const detail=document.createElement('pre');detail.style.cssText='font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0';detail.textContent=JSON.stringify(item.details||{},null,2);row.append(detail);
+    diamondAuditRows.append(row);
+   });
+  }catch(reportError){if(user?.id===uid)diamondAuditStatus.textContent='Diamonds audit unavailable: '+(reportError.message||'Unknown error')}
+ }
+ const refreshDiamondAudit=document.createElement('button');refreshDiamondAudit.type='button';refreshDiamondAudit.className='secondary';refreshDiamondAudit.textContent='Refresh Diamonds audit';refreshDiamondAudit.style.marginTop='10px';refreshDiamondAudit.onclick=()=>void loadDiamondLedgerReconciliation();diamondAuditBox.append(refreshDiamondAudit);
+ grid.append(diamondAuditBox);
+ await loadDiamondLedgerReconciliation();
  const card=(title,lines)=>{
   const box=document.createElement('section');box.className='card';box.style.gridColumn='1 / -1';
   const h=document.createElement('h3');h.textContent=title;box.append(h);
