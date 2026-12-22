@@ -3814,10 +3814,16 @@ adminButton.onclick=async()=>{
   'LIVE payments: '+(readiness.live_payments_enabled?'ENABLED':'DISABLED — approval gates incomplete')
  ]);
  const ledger=data?.ledger_summary||{};
+ const commission=data?.commission_policy||{};
  card('Money Ledger & Platform Commission',[
-  'Platform MYR ledger balance: '+money(ledger.platform_balance_minor),
-  'Creator MYR ledger balances: '+money(ledger.creator_balances_minor),
-  'Posted platform commission fees: '+money(ledger.posted_platform_fees_minor),
+  'Platform commission revenue balance: '+money(ledger.platform_balance_minor),
+  'Creator MYR balances: '+money(ledger.creator_balances_minor),
+  'External payout clearing (not revenue): '+money(ledger.payout_clearing_balance_minor),
+  'Actually posted platform fees: '+money(ledger.posted_platform_fees_minor),
+  'Commission policy: '+(commission.enabled&&commission.configured?'Configured and enabled':'Not configured · no commission charged'),
+  'LIVE gift fee: '+(commission.live_gift_fee_bps==null?'Not set':(commission.live_gift_fee_bps/100)+'%'),
+  'Coin purchase fee: '+(commission.coin_purchase_fee_bps==null?'Not set':(commission.coin_purchase_fee_bps/100)+'%'),
+  'Creator payout fee: '+(commission.creator_payout_fee_bps==null?'Not set':(commission.creator_payout_fee_bps/100)+'%'),
   'Posted transactions: '+(ledger.posted_transaction_count||0)
  ]);
  const payoutSummary=data?.creator_payout_summary||{};
