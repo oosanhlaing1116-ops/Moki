@@ -1568,45 +1568,52 @@ async function mokiLiveStartHost(){
  }finally{$('mokiStartLive').disabled=false}
 }
 function mokiLiveChatLine(label,message){const line=document.createElement('p');line.textContent=label+': '+message;$('mokiLiveChatLog').append(line);while($('mokiLiveChatLog').children.length>200)$('mokiLiveChatLog').firstElementChild.remove();$('mokiLiveChatLog').scrollTop=$('mokiLiveChatLog').scrollHeight}
+const mokiLivePendingPeers=new Map();
+function mokiLiveCount(){ $('mokiLiveViewerCount').textContent='Viewers: '+[...mokiLiveHostPeers.values()].filter(p=>p.connectionState==='connected').length; }
 async function mokiLiveHostSignal(row){
  if(!row||row.stream_id!==mokiLiveStreamId||!mokiLiveHostStream)return;
- const viewer=row.sender_id;
+ const viewer=row.sender_id,stream=mokiLiveStreamId;let joiningPc=null,token=null;
  try{
   if(row.signal_type==='comment'||row.signal_type==='reaction'){
+   if(!mokiLiveHostPeers.has(viewer))return;
    const message=String(row.payload?.message||'').slice(0,300);mokiLiveChatLine('Viewer',message);
-   for(const id of mokiLiveHostPeers.keys())void mokiLiveSend(mokiLiveStreamId,id,row.signal_type,{message}).catch(()=>{});
+   for(const id of mokiLiveHostPeers.keys())if(id!==viewer)void mokiLiveSend(mokiLiveStreamId,id,row.signal_type,{message}).catch(()=>{});
    return;
   }
   if(row.signal_type==='join'){
-   if(mokiLiveHostPeers.has(viewer))return;
-   const pc=new RTCPeerConnection(await mokiLivePeerConfig());mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
+   if(mokiLiveHostPeers.has(viewer)||mokiLivePendingPeers.has(viewer))return;
+   token={};mokiLivePendingPeers.set(viewer,token);
+   const config=await mokiLivePeerConfig();if(stream!==mokiLiveStreamId||mokiLivePendingPeers.get(viewer)!==token||!mokiLiveHostStream)return;
+   const pc=joiningPc=new RTCPeerConnection(config);mokiLiveHostPeers.set(viewer,pc);mokiLiveIceQueues.set(viewer,[]);mokiLiveCount();
    mokiLiveHostStream.getTracks().forEach(t=>pc.addTrack(t,mokiLiveHostStream));
    pc.onicecandidate=e=>{if(e.candidate){const kind=e.candidate.type||'unknown';mokiLiveStatus('LIVE ICE: '+kind.toUpperCase()+' candidate ရရှိပါပြီ။');void mokiLiveSend(mokiLiveStreamId,viewer,'ice',e.candidate.toJSON()).catch(err=>mokiLiveStatus('ICE ပို့မရပါ: '+err.message))}};
-   pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected')mokiLiveStatus('Viewer ချိတ်ဆက်ပြီး LIVE လွှင့်နေပါပြီ။');if(['failed','closed','disconnected'].includes(pc.connectionState)){if(pc.connectionState==='disconnected')mokiLiveStatus('Viewer connection ပြတ်တောက်နေသည်…');if(['failed','closed'].includes(pc.connectionState)){pc.close();if(mokiLiveHostPeers.get(viewer)===pc)mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size}}};
+   pc.onconnectionstatechange=()=>{if(mokiLiveHostPeers.get(viewer)!==pc)return;mokiLiveCount();if(pc.connectionState==='connected')mokiLiveStatus('Viewer ချိတ်ဆက်ပြီး LIVE လွှင့်နေပါပြီ။');if(['failed','closed','disconnected'].includes(pc.connectionState)){if(pc.connectionState==='disconnected')mokiLiveStatus('Viewer connection ပြတ်တောက်နေသည်…');if(['failed','closed'].includes(pc.connectionState)){pc.close();if(mokiLiveHostPeers.get(viewer)===pc)mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);mokiLiveCount()}}};
    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-   await mokiLiveSend(mokiLiveStreamId,viewer,'offer',pc.localDescription.toJSON());
+   if(stream===mokiLiveStreamId&&mokiLiveHostPeers.get(viewer)===pc)await mokiLiveSend(stream,viewer,'offer',pc.localDescription.toJSON());
   }else{
+   if(row.signal_type==='leave')mokiLivePendingPeers.delete(viewer);
    const pc=mokiLiveHostPeers.get(viewer);if(!pc)return;
    if(row.signal_type==='answer'&&pc.signalingState==='have-local-offer'){
     await pc.setRemoteDescription(new RTCSessionDescription(row.payload));
     while(mokiLiveIceQueues.get(viewer)?.length)await pc.addIceCandidate(new RTCIceCandidate(mokiLiveIceQueues.get(viewer).shift()));
    }else if(row.signal_type==='ice'&&row.payload){
     if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(row.payload));
-    else mokiLiveIceQueues.get(viewer)?.push(row.payload);
+    else if((mokiLiveIceQueues.get(viewer)?.length||0)<128)mokiLiveIceQueues.get(viewer)?.push(row.payload);
    }else if(row.signal_type==='leave'){
-    pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);$('mokiLiveViewerCount').textContent='Viewers: '+mokiLiveHostPeers.size;
+    pc.close();mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);mokiLiveCount();
    }
   }
- }catch(e){mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}
+ }catch(e){if(joiningPc&&mokiLiveHostPeers.get(viewer)===joiningPc){mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);joiningPc.close();mokiLiveCount()}if(stream===mokiLiveStreamId)mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}finally{if(token&&mokiLivePendingPeers.get(viewer)===token)mokiLivePendingPeers.delete(viewer)}
 }
 async function mokiLiveStopHost(){
  const id=mokiLiveStreamId;if(!id)return;
+ mokiLivePendingPeers.clear();$('mokiStopLive').disabled=true;
  for(const viewer of mokiLiveHostPeers.keys())void mokiLiveSend(id,viewer,'leave',{}).catch(()=>{});
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
  await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id).eq('host_id',user.id);
  mokiLiveStreamId=null;mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
- $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
+ $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;$('mokiStopLive').disabled=false;mokiLiveCount();mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
 }
 let mokiLiveListRequest=0;
 async function mokiLiveLoadList(){
