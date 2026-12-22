@@ -1283,9 +1283,10 @@ async function mokiLivePeerConfig(){
  try{
   const {data,error}=await client.functions.invoke('moki-turn-credentials',{body:{}});
   if(error)throw error;
-  if(!Array.isArray(data?.iceServers)||!data.iceServers.length)throw Error('TURN configuration မရပါ။');
+  if(!Array.isArray(data?.iceServers)||!data.iceServers.length)throw Error(data?.error||'TURN configuration မရပါ။');
   mokiTurnConfigCache={iceServers:data.iceServers};mokiTurnConfigFetchedAt=Date.now();
   if(!data.turnConfigured)mokiLiveStatus('STUN ဖြင့် ချိတ်ဆက်မည်။ TURN Server Secret မသတ်မှတ်ရသေးပါ။');
+  else mokiLiveStatus('TURN Server ချိတ်ဆက်ရန် ပြင်ဆင်ပြီးပါပြီ။');
   return mokiTurnConfigCache;
  }catch(e){console.warn('Moki TURN credentials unavailable; using STUN fallback:',e);return fallback}
 }
