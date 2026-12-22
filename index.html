@@ -74,14 +74,14 @@ async function resolveMokiMediaUrl(value){
  if(!value)return '';
  let bucket='moki-media',path=String(value);
  try{
-  const u=new URL(path,location.href);
-  if(/^https?:$/.test(u.protocol)){
+  if(/^https?:\/\//i.test(path)){
+   const u=new URL(path);
    if(!u.hostname.endsWith('.supabase.co'))return value;
    const match=u.pathname.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+)$/);
    if(!match)return value;
    bucket=decodeURIComponent(match[1]);
    path=match[2].split('/').map(part=>decodeURIComponent(part)).join('/');
-  }
+  }else path=path.replace(/^\/+/, '');
  }catch(error){if(/^https?:\/\//i.test(path))return value}
  if(bucket!=='moki-media')return value;
  const key=bucket+':'+path,cached=signedMediaCache.get(key);
