@@ -103,6 +103,21 @@ async function resolveMokiMediaUrl(value){
  if(url)signedMediaCache.set(key,{url,expires:Date.now()+50*60*1000});
  return url;
 }
+
+function mokiOwnedMediaPath(value,bucketName='moki-media'){
+ if(!value)return null;
+ let path=String(value);
+ try{
+  if(/^https?:\\/\\//i.test(path)){
+   const u=new URL(path);
+   if(!u.hostname.endsWith('.supabase.co'))return null;
+   const m=u.pathname.match(/\\/storage\\/v1\\/object\\/(?:public|sign|authenticated)\\/([^/]+)\\/(.+)$/);
+   if(!m||decodeURIComponent(m[1])!==bucketName)return null;
+   path=m[2].split('/').map(part=>decodeURIComponent(part)).join('/');
+  }else path=path.replace(/^\\/+/, '');
+ }catch{return null}
+ return user?.id&&path.startsWith(user.id+'/')?path:null;
+}
 async function avatarHtml(url,name){return avatar(await resolveMokiMediaUrl(url),name)}
 function time(s){return new Date(s).toLocaleString()}
 async function ensureProfile(u){
@@ -311,7 +326,22 @@ $('publish').onclick=async()=>{
  }finally{$('publish').disabled=false}
 };
 window.toggleLike=async(id,liked)=>{const r=liked?await client.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id):await client.from('post_likes').insert({post_id:id,user_id:user.id});if(r.error)alert(r.error.message);else{if(!liked){const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'like',id,'သင့် Post ကို Like ပေးထားသည်။')}loadFeed()}};
-window.deletePost=async id=>{if(!confirm('ဒီ Post ကို ဖျက်မှာသေချာပါသလား?'))return;const r=await client.from('posts').delete().eq('id',id);if(r.error)alert(r.error.message);else loadFeed()};
+window.deletePost=async id=>{
+ if(!confirm('ဒီ Post ကို ဖျက်မှာသေချာပါသလား?'))return;
+ try{
+  const found=await client.from('posts').select('user_id,media_url').eq('id',id).single();
+  if(found.error)throw found.error;
+  if(found.data.user_id!==user.id)throw Error('ကိုယ်ပိုင် Post ကိုသာ ဖျက်နိုင်ပါတယ်။');
+  const removed=await client.from('posts').delete().eq('id',id).eq('user_id',user.id);
+  if(removed.error)throw removed.error;
+  const path=mokiOwnedMediaPath(found.data.media_url,'moki-media');
+  if(path){
+   const cleanup=await client.storage.from('moki-media').remove([path]);
+   if(cleanup.error)console.error('Deleted post media cleanup failed:',cleanup.error);
+  }
+  await loadFeed();
+ }catch(error){alert('Post မဖျက်နိုင်ပါ: '+error.message)}
+};
 window.toggleComments=async id=>{$('comments-'+id).classList.toggle('hidden');const r=await client.from('comments').select('id,content,created_at,profiles!comments_user_profile_fkey(username,display_name)').eq('post_id',id).order('created_at');if(r.error)return alert(r.error.message);$('commentlist-'+id).innerHTML=r.data.map(c=>'<div class="comment"><b>'+esc(c.profiles?.display_name||c.profiles?.username||'Member')+'</b> '+esc(c.content)+'<div><small>'+time(c.created_at)+'</small></div></div>').join('')||'<small>No comments yet</small>'};
 window.addComment=async(e,id)=>{e.preventDefault();const input=$('comment-'+id),content=input.value.trim();if(!content)return;const r=await client.from('comments').insert({post_id:id,user_id:user.id,content});if(r.error)alert(r.error.message);else{input.value='';const p=await client.from('posts').select('user_id').eq('id',id).single();if(p.data&&p.data.user_id!==user.id)await notify(p.data.user_id,'comment',id,'သင့် Post တွင် Comment ရေးထားသည်။');$('comments-'+id).classList.add('hidden');await toggleComments(id)}};
 async function notify(to,kind,post_id,message){await client.from('notifications').insert({user_id:to,actor_id:user.id,kind,post_id,message})}
@@ -1162,9 +1192,12 @@ $('saveProfile').onclick=async()=>{
   }
   const username=$('username').value.trim().toLowerCase();
   if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Username သည် အင်္ဂလိပ်စာလုံး၊ နံပါတ်၊ _ ဖြင့် ၃-၂၄ လုံး ဖြစ်ရပါမည်။');
+  const previousAvatar=profile.avatar_url;
   const r=await client.from('profiles').update({username,display_name:$('displayName').value.trim(),bio:$('bio').value.trim(),avatar_url,updated_at:new Date().toISOString()}).eq('id',user.id);
   if(r.error)throw r.error;
   uploadedAvatarPath=null;
+  const oldAvatarPath=mokiOwnedMediaPath(previousAvatar,'moki-media');
+  if(oldAvatarPath&&oldAvatarPath!==avatar_url){const cleanup=await client.storage.from('moki-media').remove([oldAvatarPath]);if(cleanup.error)console.error('Previous avatar cleanup failed:',cleanup.error)}
   await loadProfile();say('profileMsg','Profile သိမ်းပြီးပါပြီ။','success');
  }catch(e){
   if(uploadedAvatarPath){const cleanup=await client.storage.from('moki-media').remove([uploadedAvatarPath]);if(cleanup.error)console.error('Orphan avatar cleanup failed:',cleanup.error)}
