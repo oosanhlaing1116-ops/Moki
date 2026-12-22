@@ -1452,6 +1452,7 @@ async function loadMokiCoinBalance(){
  const balance=Number(data?.balance||0);
  $('mokiRevenueCoins').textContent=balance.toLocaleString('en-MY');
  $('coins').textContent=balance.toLocaleString('en-MY');
+ void loadMokiPaidCoinStore();
 }
 $('mokiCoinRefresh').onclick=loadMokiCoinBalance;
 async function loadMokiPaymentHistory(){
@@ -3917,6 +3918,42 @@ adminButton.onclick=async()=>{
  const enableButton=document.createElement('button');enableButton.type='button';enableButton.className='secondary';enableButton.textContent='Enable commission policy';
  enableButton.style.marginLeft='8px';enableButton.onclick=()=>void saveCommissionPolicy(true,enableButton);policyBox.append(enableButton);
  grid.append(policyBox);
+ const {data:coinCatalog,error:coinCatalogError}=await client.rpc('moki_admin_get_paid_coin_catalog');
+ if(coinCatalogError){card('Paid Coin Catalog','Unable to load: '+coinCatalogError.message)}
+ else{
+  const catalogBox=document.createElement('section');catalogBox.className='card';catalogBox.style.gridColumn='1 / -1';
+  const catalogTitle=document.createElement('h3');catalogTitle.textContent='Real-money Coin Packages & Gift Catalog';catalogBox.append(catalogTitle);
+  const catalogNote=document.createElement('p');catalogNote.textContent='Production catalog is separate from Test Coin packages. Packages remain disabled until merchant, business-model, webhook and commission approvals are complete.';catalogBox.append(catalogNote);
+  (coinCatalog?.packages||[]).forEach(pkg=>{
+   const line=document.createElement('p');line.textContent=pkg.package_code+' · RM '+(Number(pkg.amount_minor)/100).toFixed(2)+' · '+Number(pkg.coins).toLocaleString('en-MY')+' coins · '+(pkg.is_active?'Active':'Disabled');catalogBox.append(line);
+  });
+  (coinCatalog?.gifts||[]).forEach(gift=>{
+   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #ddd';
+   const label=document.createElement('span');label.textContent=gift.label+' · '+gift.coin_cost+' coins · '+(gift.is_active?'Active':'Disabled');
+   const toggle=document.createElement('button');toggle.type='button';toggle.className='secondary';toggle.textContent=gift.is_active?'Disable':'Enable';
+   toggle.onclick=async()=>{toggle.disabled=true;const {error:e}=await client.rpc('moki_admin_set_paid_gift_active',{p_code:gift.code,p_is_active:!gift.is_active});if(e){catalogStatus.textContent='Gift setting unchanged: '+e.message;toggle.disabled=false;return}await adminButton.onclick()};
+   row.append(label,toggle);catalogBox.append(row);
+  });
+  const pkgTitle=document.createElement('h4');pkgTitle.textContent='Add / Update paid coin package';catalogBox.append(pkgTitle);
+  const pkgCode=document.createElement('input');pkgCode.placeholder='Package code e.g. moki_500';pkgCode.maxLength=40;
+  const pkgPrice=document.createElement('input');pkgPrice.type='number';pkgPrice.min='0.01';pkgPrice.step='0.01';pkgPrice.placeholder='Price in RM';
+  const pkgCoins=document.createElement('input');pkgCoins.type='number';pkgCoins.min='1';pkgCoins.step='1';pkgCoins.placeholder='Coin amount';
+  const pkgActive=document.createElement('input');pkgActive.type='checkbox';
+  const activeLabel=document.createElement('label');activeLabel.append(pkgActive,document.createTextNode(' Activate (only after approval gates)'));
+  [pkgCode,pkgPrice,pkgCoins].forEach(input=>{input.style.cssText='display:block;width:100%;max-width:320px;margin:7px 0;padding:10px;border:1px solid #aaa;border-radius:8px';catalogBox.append(input)});
+  catalogBox.append(activeLabel);
+  const catalogStatus=document.createElement('p');catalogStatus.setAttribute('aria-live','polite');catalogBox.append(catalogStatus);
+  const savePackage=document.createElement('button');savePackage.type='button';savePackage.textContent='Save paid coin package';
+  savePackage.onclick=async()=>{
+   const code=pkgCode.value.trim(),price=Number(pkgPrice.value),coins=Number(pkgCoins.value);
+   if(!/^[a-z0-9_]{2,40}$/.test(code)||!Number.isFinite(price)||price<=0||!Number.isInteger(coins)||coins<=0){catalogStatus.textContent='Enter a valid package code, RM price and whole coin amount.';return}
+   savePackage.disabled=true;catalogStatus.textContent='Saving package…';
+   try{const {error:e}=await client.rpc('moki_admin_upsert_paid_coin_package',{p_package_code:code,p_amount_minor:Math.round(price*100),p_coins:coins,p_is_active:pkgActive.checked});if(e)throw e;catalogStatus.textContent='Package saved.';await adminButton.onclick()}
+   catch(e){catalogStatus.textContent='Package not saved: '+e.message}
+   finally{savePackage.disabled=false}
+  };
+  catalogBox.append(savePackage);grid.append(catalogBox);
+ }
  const payoutSummary=data?.creator_payout_summary||{};
  card('Creator Payout Overview',[
   'Requested: '+(payoutSummary.requested_count||0),
