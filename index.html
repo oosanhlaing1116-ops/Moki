@@ -165,6 +165,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 #mokiCameraStudio #cameraFilterDots button+button{background:linear-gradient(135deg,#d7a679,#593b2b)}
 #mokiCameraStudio[data-mode="live"] #cameraCaption,#mokiCameraStudio[data-mode="live"] #cameraPublish{display:none!important}
 #mokiCameraStudio #cameraStatus:empty{display:none}
+#mokiLiveHostControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#mokiLiveHostControls button{border:1px solid #777;background:#222;color:white;border-radius:22px;padding:10px}#mokiLiveElapsed{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -225,7 +226,7 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
   <p id="mokiLiveStatus">Live လွှင့်ရန် သို့မဟုတ် Live ကြည့်ရန် ရွေးပါ။</p>
   <input id="mokiLiveTitle" maxlength="120" placeholder="LIVE ခေါင်းစဉ်">
   <button id="mokiStartLive" type="button">Go LIVE</button>
-  <button id="mokiStopLive" type="button" hidden>End LIVE</button>
+  <button id="mokiStopLive" type="button" hidden>End LIVE</button><div id="mokiLiveHostControls" hidden><button id="mokiLiveMic" type="button" aria-pressed="false">Mute mic</button><button id="mokiLiveCam" type="button" aria-pressed="false">Pause video</button><span id="mokiLiveElapsed">00:00</span></div>
   <video id="mokiLiveHostVideo" autoplay muted playsinline hidden></video>
   <div id="mokiLiveList"><button id="mokiRefreshLives" type="button">Refresh LIVE list</button><p>LIVE များကို ရှာဖွေနေသည်…</p></div>
   <video id="mokiLiveViewerVideo" autoplay playsinline controls hidden></video>
@@ -1526,6 +1527,7 @@ async function mokiLivePeerConfig(){
 }
 function mokiCreateLiveProcessedStream(){
  const video=$('cameraLive');if(!mokiCameraStream||!video.videoWidth)throw Error('Camera video မပြင်ဆင်ရသေးပါ။');
+ if(typeof HTMLCanvasElement.prototype.captureStream!=='function')return mokiCameraStream;
  const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('LIVE Canvas မရနိုင်ပါ။');
  const draw=()=>{if(!mokiLiveCanvasStream)return;ctx.filter=mokiCameraCanvasFilter();ctx.drawImage(video,0,0,canvas.width,canvas.height);mokiLiveDrawFrame=requestAnimationFrame(draw)};
@@ -1533,10 +1535,13 @@ function mokiCreateLiveProcessedStream(){
  return new MediaStream([...mokiLiveCanvasStream.getVideoTracks(),...mokiCameraStream.getAudioTracks()]);
 }
 function mokiStopLiveProcessedStream(){
+ mokiLiveControls(false);
  if(mokiLiveDrawFrame)cancelAnimationFrame(mokiLiveDrawFrame);mokiLiveDrawFrame=0;
  if(mokiLiveCanvasStream){mokiLiveCanvasStream.getTracks().forEach(t=>t.stop());mokiLiveCanvasStream=null}
  mokiLiveHostStream=null
 }
+let mokiLiveStartedAt=0,mokiLiveClock=null;
+function mokiLiveControls(active){clearInterval(mokiLiveClock);mokiLiveClock=null;$('mokiLiveHostControls').hidden=!active;for(const [id,label] of [['mokiLiveMic','Mute mic'],['mokiLiveCam','Pause video']]){$(id).textContent=label;$(id).setAttribute('aria-pressed','false')}$('mokiLiveElapsed').textContent='00:00';if(active){mokiLiveStartedAt=Date.now();mokiLiveClock=setInterval(()=>{const t=Math.floor((Date.now()-mokiLiveStartedAt)/1000);$('mokiLiveElapsed').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')},1000)}}
 function mokiLiveScreenActive(uid){return user?.id===uid&&!$('upload').classList.contains('hidden')&&$('mokiCameraStudio').dataset.mode==='live'}
 async function mokiLiveStartHost(){
  if(mokiLiveStreamId||mokiLiveViewerStreamId||$('mokiStartLive').disabled)return;
@@ -1552,7 +1557,7 @@ async function mokiLiveStartHost(){
   if(!mokiLiveScreenActive(uid)){await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',created.data.id).eq('host_id',uid);return;}
   mokiLiveStreamId=created.data.id;mokiLiveHostStream=mokiCreateLiveProcessedStream();
   $('mokiLiveHostVideo').srcObject=mokiLiveHostStream;$('mokiLiveHostVideo').hidden=false;
-  $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;
+  $('mokiStartLive').hidden=true;$('mokiStopLive').hidden=false;mokiLiveControls(true);
   mokiLiveStatus('LIVE လွှင့်နေပါပြီ။ ကြည့်ရှုသူများ ချိတ်ဆက်နိုင်ပါပြီ။');$('mokiLiveChatLog').replaceChildren();$('mokiLiveViewerCount').textContent='Viewers: 0';
   const channel=client.channel('moki-live-host-'+mokiLiveStreamId)
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'moki_live_signals',filter:'recipient_id=eq.'+user.id},payload=>void mokiLiveHostSignal(payload.new));
@@ -1606,14 +1611,14 @@ async function mokiLiveHostSignal(row){
  }catch(e){if(joiningPc&&mokiLiveHostPeers.get(viewer)===joiningPc){mokiLiveHostPeers.delete(viewer);mokiLiveIceQueues.delete(viewer);joiningPc.close();mokiLiveCount()}if(stream===mokiLiveStreamId)mokiLiveStatus('Viewer ချိတ်ဆက်မရပါ: '+e.message)}finally{if(token&&mokiLivePendingPeers.get(viewer)===token)mokiLivePendingPeers.delete(viewer)}
 }
 async function mokiLiveStopHost(){
- const id=mokiLiveStreamId;if(!id)return;
+ const id=mokiLiveStreamId,uid=user?.id;if(!id||$('mokiStopLive').disabled)return;
  mokiLivePendingPeers.clear();$('mokiStopLive').disabled=true;
  for(const viewer of mokiLiveHostPeers.keys())void mokiLiveSend(id,viewer,'leave',{}).catch(()=>{});
  if(mokiLiveChannel){await client.removeChannel(mokiLiveChannel);mokiLiveChannel=null}
  for(const pc of mokiLiveHostPeers.values())pc.close();mokiLiveHostPeers.clear();mokiLiveIceQueues.clear();
- await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id).eq('host_id',user.id);
+ const ended=await client.from('moki_live_streams').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id).eq('host_id',uid).then(r=>r,e=>({error:e}));
  mokiLiveStreamId=null;mokiStopLiveProcessedStream();$('mokiLiveHostVideo').srcObject=null;$('mokiLiveHostVideo').hidden=true;
- $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;$('mokiStopLive').disabled=false;mokiLiveCount();mokiLiveStatus('LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
+ $('mokiStartLive').hidden=false;$('mokiStopLive').hidden=true;$('mokiStopLive').disabled=false;mokiLiveCount();mokiLiveStatus(ended.error?'Camera ပိတ်ပြီးပါပြီ။ Server LIVE status ပြင်မရပါ: '+ended.error.message:'LIVE ပြီးဆုံးပါပြီ။');stopMokiCamera();
 }
 let mokiLiveListRequest=0;
 async function mokiLiveLoadList(){
@@ -1694,6 +1699,7 @@ document.querySelectorAll('[data-bottom-mode]').forEach(b=>b.onclick=()=>{
 });
 $('mokiStartLive').onclick=()=>void mokiLiveStartHost();
 $('mokiStopLive').onclick=()=>void mokiLiveStopHost();
+for(const [id,kind,on,off] of [['mokiLiveMic','audio','Mute mic','Unmute mic'],['mokiLiveCam','video','Pause video','Resume video']]){$(id).onclick=()=>{if(!mokiLiveStreamId||!mokiLiveHostStream)return;const tracks=mokiLiveHostStream.getTracks().filter(t=>t.kind===kind);if(!tracks.length)return;const enabled=!tracks[0].enabled;tracks.forEach(t=>t.enabled=enabled);$(id).textContent=enabled?on:off;$(id).setAttribute('aria-pressed',String(!enabled))}}
 $('mokiRefreshLives').onclick=()=>void mokiLiveLoadList();
 $('mokiLeaveLive').onclick=()=>void mokiLiveLeave();
 $('mokiLiveChatForm').onsubmit=async e=>{
