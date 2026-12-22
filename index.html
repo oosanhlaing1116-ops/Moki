@@ -631,11 +631,67 @@ async function sendMokiTyping(typing){
 function clearMokiReply(){activeReply=null;$('replyPreview').classList.add('hidden');$('replyPreviewText').textContent=''}
 function setMokiReply(message){activeReply={id:message.id,content:message.content};$('replyPreviewText').textContent='Replying to: '+message.content.slice(0,180);$('replyPreview').classList.remove('hidden');$('messageText').focus()}
 $('cancelReply').addEventListener('click',clearMokiReply);
-window.openChat=async(id,name)=>{chatRevision++;clearMokiReply();activeChat=id;window.mokiActiveGroup=false;$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent=name;$('chatMessages').textContent='Loading…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('pinnedMessage').classList.remove('hidden');$('replyPreview').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');void openMokiTyping(id,user?.id);await loadMessages()};
-window.openMokiGroup=async(id,name)=>{chatRevision++;stopMokiTyping();clearMokiReply();activeChat='group:'+id;window.mokiActiveGroup=true;$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent='👥 '+name;$('chatMessages').textContent='Loading group…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');$('messageSearch').classList.add('hidden');$('pinnedMessage').classList.add('hidden');$('replyPreview').classList.add('hidden');$('chatAttachment').parentElement.classList.add('hidden');await loadMessages()};
+window.openChat=async(id,name)=>{chatRevision++;clearMokiReply();activeChat=id;window.mokiActiveGroup=false;groupManageBtn.classList.add('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent=name;$('chatMessages').textContent='Loading…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('pinnedMessage').classList.remove('hidden');$('replyPreview').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');void openMokiTyping(id,user?.id);await loadMessages()};
+
+const groupManageBtn=document.createElement('button');groupManageBtn.type='button';groupManageBtn.textContent='Group settings';groupManageBtn.className='secondary';groupManageBtn.classList.add('hidden');$('chatTitle').after(groupManageBtn);
+async function manageMokiGroup(){
+ const gid=activeChat?.startsWith('group:')?activeChat.slice(6):null;if(!gid||!user)return;
+ const uid=user.id;
+ const [gr,mr]=await Promise.all([client.from('moki_groups').select('id,name').eq('id',gid).maybeSingle(),client.from('moki_group_members').select('user_id,role').eq('group_id',gid)]);
+ if(user?.id!==uid||activeChat!=='group:'+gid)return;
+ if(gr.error||mr.error){alert((gr.error||mr.error).message);return}
+ const members=mr.data||[];
+ const profiles=members.length?await client.from('profiles').select('id,username,display_name').in('id',members.map(x=>x.user_id)):{data:[],error:null};
+ if(profiles.error){alert(profiles.error.message);return}
+ const names=new Map((profiles.data||[]).map(p=>[p.id,p.display_name||p.username||'Moki user']));
+ const mine=members.find(x=>x.user_id===uid),isAdmin=mine?.role==='admin';
+ const summary=members.map((m,i)=>(i+1)+'. '+(names.get(m.user_id)||'Moki user')+(m.user_id===uid?' (You)':'')+(m.role==='admin'?' · Admin':'')).join('\n');
+ const choices=isAdmin?'1. Rename group\n2. Add friend\n3. Remove member\n4. Leave group':'1. View members\n2. Leave group';
+ const action=prompt('👥 '+gr.data.name+'\nMembers ('+members.length+'):\n'+summary+'\n\n'+choices);
+ if(action===null)return;
+ if(isAdmin&&action.trim()==='1'){
+  const name=prompt('Group အမည်အသစ် ထည့်ပါ။',gr.data.name);if(name===null)return;
+  const r=await client.rpc('moki_manage_group',{p_group_id:gid,p_action:'rename',p_name:name});
+  if(r.error){alert(r.error.message);return}
+  $('chatTitle').textContent='👥 '+name.trim();await loadMokiGroups();return;
+ }
+ if(isAdmin&&action.trim()==='2'){
+  const fr=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid);
+  if(fr.error){alert(fr.error.message);return}
+  const current=new Set(members.map(x=>x.user_id));
+  const ids=[...new Set((fr.data||[]).map(x=>x.requester_id===uid?x.addressee_id:x.requester_id))].filter(x=>!current.has(x));
+  if(!ids.length){alert('ထည့်နိုင်တဲ့ သူငယ်ချင်း မရှိပါ။');return}
+  const pr=await client.from('profiles').select('id,username,display_name').in('id',ids);
+  if(pr.error){alert(pr.error.message);return}
+  const people=pr.data||[],pick=prompt('ထည့်မည့်သူငယ်ချင်း နံပါတ်ကို ရွေးပါ။\n'+people.map((p,i)=>(i+1)+'. '+(p.display_name||p.username||'Moki user')).join('\n'));
+  if(pick===null)return;const index=Number(pick.trim())-1;
+  if(!Number.isInteger(index)||index<0||index>=people.length){alert('ရွေးချယ်မှု မှားနေပါတယ်။');return}
+  const r=await client.rpc('moki_manage_group',{p_group_id:gid,p_action:'add',p_member_id:people[index].id});
+  if(r.error){alert(r.error.message);return}
+  alert('Group ထဲသို့ ထည့်ပြီးပါပြီ။');await loadMokiGroups();return;
+ }
+ if(isAdmin&&action.trim()==='3'){
+  const removable=members.filter(x=>x.role!=='admin'),pick=prompt('ဖယ်ရှားမည့် Member နံပါတ်ကို ရွေးပါ။\n'+removable.map((m,i)=>(i+1)+'. '+(names.get(m.user_id)||'Moki user')).join('\n'));
+  if(pick===null)return;const index=Number(pick.trim())-1;
+  if(!Number.isInteger(index)||index<0||index>=removable.length){alert('ရွေးချယ်မှု မှားနေပါတယ်။');return}
+  const r=await client.rpc('moki_manage_group',{p_group_id:gid,p_action:'remove',p_member_id:removable[index].user_id});
+  if(r.error){alert(r.error.message);return}
+  alert('Member ကို ဖယ်ရှားပြီးပါပြီ။');await loadMokiGroups();return;
+ }
+ const leaveChoice=isAdmin?'4':'2';
+ if(action.trim()===leaveChoice){
+  if(!confirm('ဒီ Group မှ ထွက်မှာ သေချာပါသလား။'))return;
+  const r=await client.rpc('moki_manage_group',{p_group_id:gid,p_action:'leave'});
+  if(r.error){alert(r.error.message);return}
+  activeChat=null;window.mokiActiveGroup=false;$('chatArea').classList.add('hidden');$('chatPeople').classList.remove('hidden');$('groupPeople').classList.remove('hidden');groupManageBtn.classList.add('hidden');await loadChatPeople();await loadMokiGroups();return;
+ }
+ if(!isAdmin&&action.trim()==='1')alert(summary||'Members not found');
+}
+groupManageBtn.addEventListener('click',manageMokiGroup);
+window.openMokiGroup=async(id,name)=>{chatRevision++;stopMokiTyping();clearMokiReply();activeChat='group:'+id;window.mokiActiveGroup=true;groupManageBtn.classList.remove('hidden');$('chatArea').classList.remove('hidden');$('chatPeople').classList.add('hidden');$('groupPeople').classList.add('hidden');$('chatTitle').textContent='👥 '+name;$('chatMessages').textContent='Loading group…';$('messageText').value='';$('messageSearch').value='';$('audioCallBtn').classList.add('hidden');$('videoCallBtn').classList.add('hidden');$('messageSearch').classList.add('hidden');$('pinnedMessage').classList.add('hidden');$('replyPreview').classList.add('hidden');$('chatAttachment').parentElement.classList.add('hidden');await loadMessages()};
 function filterMokiMessages(){const term=$('messageSearch').value.trim().toLocaleLowerCase();document.querySelectorAll('#chatMessages .bubble').forEach(bubble=>{bubble.style.display=!term||bubble.textContent.toLocaleLowerCase().includes(term)?'':'none'})}
 $('messageSearch').addEventListener('input',filterMokiMessages);
-const backChat=document.createElement('button');backChat.textContent='‹ Inbox';backChat.onclick=()=>{chatRevision++;clearMokiReply();stopMokiTyping();activeChat=null;window.mokiActiveGroup=false;$('chatArea').classList.add('hidden');$('chatPeople').classList.remove('hidden');$('groupPeople').classList.remove('hidden');$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');loadChatPeople();loadMokiGroups()};$('chatTitle').before(backChat);
+const backChat=document.createElement('button');backChat.textContent='‹ Inbox';backChat.onclick=()=>{chatRevision++;clearMokiReply();stopMokiTyping();activeChat=null;window.mokiActiveGroup=false;groupManageBtn.classList.add('hidden');$('chatArea').classList.add('hidden');$('chatPeople').classList.remove('hidden');$('groupPeople').classList.remove('hidden');$('audioCallBtn').classList.remove('hidden');$('videoCallBtn').classList.remove('hidden');$('messageSearch').classList.remove('hidden');$('chatAttachment').parentElement.classList.remove('hidden');loadChatPeople();loadMokiGroups()};$('chatTitle').before(backChat);
 async function loadMessages(){
  if(!activeChat||!user)return;const uid=user.id,peer=activeChat,rev=++chatRevision;
  if(window.mokiActiveGroup){return loadMokiGroupMessages(uid,peer.slice(6),rev)}
