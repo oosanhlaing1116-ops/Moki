@@ -756,9 +756,31 @@ $('mokiSettingAccount').onclick=()=>{switchTab('profile');$('editFields').classL
 $('mokiSettingSecurity').onclick=()=>{switchTab('profile');$('blockedUsers').click()};
 $('mokiSettingShare').onclick=()=>$('profileShare').click();
 $('mokiSettingCloseFriends').onclick=()=>{const p=$('mokiCloseFriendsPanel');p.hidden=!p.hidden;if(!p.hidden)void loadMokiCloseFriends()};
-['mokiPrivateAccount','mokiLiveComments','mokiPushEnabled','mokiPersonalizedContent'].forEach(id=>$(id).onchange=()=>void saveMokiSettings());
+['mokiPrivateAccount','mokiLiveComments','mokiPersonalizedContent'].forEach(id=>$(id).onchange=()=>void saveMokiSettings());
+$('mokiPushEnabled').onchange=()=>void updateMokiPushPreference();
+async function updateMokiPushPreference(){
+ const enabled=$('mokiPushEnabled').checked;
+ if(!user){$('mokiPushEnabled').checked=false;alert('အရင် Login ဝင်ပါ။');return}
+ if(enabled){
+  if(!('Notification' in window)||!('serviceWorker' in navigator)){ $('mokiPushEnabled').checked=false;alert('ဒီ Browser မှာ Push Notification မရနိုင်ပါ။ iPhone တွင် Home Screen App အဖြစ် ထည့်ပြီး အသုံးပြုပါ။');return}
+  if(!window.isSecureContext){$('mokiPushEnabled').checked=false;alert('Push အတွက် HTTPS လိုအပ်ပါသည်။');return}
+  let permission=Notification.permission;
+  if(permission==='default')permission=await Notification.requestPermission();
+  if(permission!=='granted'){$('mokiPushEnabled').checked=false;alert('Notification ခွင့်ပြုချက် မရရှိပါ။ Browser Settings မှ ခွင့်ပြုပြီး ထပ်ဖွင့်ပါ။');return}
+  try{const registration=await registerMokiServiceWorker();if(!registration)throw new Error('Service Worker မတင်နိုင်ပါ။');await saveMokiPushSubscription(registration)}
+  catch(e){$('mokiPushEnabled').checked=false;alert('Push Device မှတ်ပုံတင်မရပါ: '+(e.message||e));return}
+ }else{
+  try{
+   const registration=mokiServiceWorkerRegistration||await navigator.serviceWorker?.getRegistration();
+   const subscription=await registration?.pushManager?.getSubscription();
+   if(subscription){const removed=await client.from('moki_push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',subscription.endpoint);if(removed.error)throw removed.error;await subscription.unsubscribe()}
+  }catch(e){$('mokiPushEnabled').checked=true;alert('Push Device ဖြုတ်မရပါ: '+(e.message||e));return}
+ }
+ await saveMokiSettings();
+ const status=$('browserNotificationStatus');if(status)status.textContent=enabled?'ဒီ Device တွင် Push Notification ဖွင့်ထားပါပြီ။':'ဒီ Device မှ Push Notification ပိတ်ပြီး Subscription ဖြုတ်ထားပါပြီ။';
+}
 $('mokiCloseFriendSearch').oninput=()=>{clearTimeout(window.mokiCloseSearchTimer);window.mokiCloseSearchTimer=setTimeout(()=>void searchMokiCloseFriends($('mokiCloseFriendSearch').value),350)};
-async function loadMokiSettings(){if(!user)return;const {data,error}=await client.from('moki_user_settings').select('preferences').eq('user_id',user.id).maybeSingle();if(error){console.warn('Moki settings load:',error.message);return}const p=data?.preferences||{};$('mokiPrivateAccount').checked=!!p.private_account;$('mokiLiveComments').checked=p.live_comments!==false;$('mokiPushEnabled').checked=p.push_notifications!==false;$('mokiPersonalizedContent').checked=p.personalized_content!==false}
+async function loadMokiSettings(){if(!user)return;const {data,error}=await client.from('moki_user_settings').select('preferences').eq('user_id',user.id).maybeSingle();if(error){console.warn('Moki settings load:',error.message);return}const p=data?.preferences||{};$('mokiPrivateAccount').checked=!!p.private_account;$('mokiLiveComments').checked=p.live_comments!==false;$('mokiPushEnabled').checked=p.push_notifications!==false;$('mokiPersonalizedContent').checked=p.personalized_content!==false;const status=$('browserNotificationStatus');if(status){if(p.push_notifications===false)status.textContent='Push Notification ကို Moki Settings မှ ပိတ်ထားသည်။';else refreshMokiNotificationPermission()}}
 async function saveMokiSettings(){if(!user){alert('အရင် Login ဝင်ပါ။');return}const preferences={private_account:$('mokiPrivateAccount').checked,live_comments:$('mokiLiveComments').checked,push_notifications:$('mokiPushEnabled').checked,personalized_content:$('mokiPersonalizedContent').checked};const {error}=await client.from('moki_user_settings').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error){alert('Settings သိမ်းမရပါ: '+error.message);return}const status=$('mokiSettingsStatus');if(status)status.textContent='Saved'}
 async function loadMokiCloseFriends(){if(!user)return;const {data,error}=await client.from('moki_close_friends').select('friend_id,created_at').eq('user_id',user.id).order('created_at',{ascending:false});if(error){$('mokiCloseFriendList').textContent='စာရင်းဖတ်မရပါ: '+error.message;return}const ids=(data||[]).map(x=>x.friend_id);$('mokiCloseFriendsCount').textContent=ids.length+' ›';if(!ids.length){$('mokiCloseFriendList').innerHTML='<p class="tool-note">Close Friends မထည့်ရသေးပါ။</p>';return}const {data:profiles,error:pe}=await client.from('profiles').select('id,username,display_name').in('id',ids);if(pe){$('mokiCloseFriendList').textContent=pe.message;return}$('mokiCloseFriendList').innerHTML='';(profiles||[]).forEach(p=>{const row=document.createElement('div');row.className='tool-row';const name=document.createElement('span');name.textContent=p.display_name||p.username||'Moki member';const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Remove';remove.onclick=async()=>{const {error}=await client.from('moki_close_friends').delete().eq('user_id',user.id).eq('friend_id',p.id);if(error)alert(error.message);else void loadMokiCloseFriends()};row.append(name,remove);$('mokiCloseFriendList').append(row)})}
 async function searchMokiCloseFriends(value){const q=value.trim().replace(/^@/,'');const host=$('mokiCloseFriendResults');host.innerHTML='';if(q.length<2){host.textContent='Username အနည်းဆုံး ၂ လုံး ရိုက်ပါ။';return}const {data,error}=await client.from('profiles').select('id,username,display_name').ilike('username','%'+q+'%').neq('id',user.id).limit(8);if(error){host.textContent='ရှာမရပါ: '+error.message;return}if(!data?.length){host.textContent='မတွေ့ပါ။';return}data.forEach(p=>{const row=document.createElement('div');row.className='tool-row';const name=document.createElement('span');name.textContent=(p.display_name||p.username)+' @'+p.username;const add=document.createElement('button');add.type='button';add.className='secondary';add.textContent='Add';add.onclick=async()=>{const {error}=await client.from('moki_close_friends').insert({user_id:user.id,friend_id:p.id});if(error){if(error.code==='23505')alert('ပြီးသားဖြစ်ပါတယ်။');else alert(error.message)}else{add.textContent='Added';add.disabled=true;void loadMokiCloseFriends()}};row.append(name,add);host.append(row)})}
@@ -1882,6 +1904,8 @@ $('sendTestPush').addEventListener('click',async()=>{
 });
 async function autoRegisterMokiPush(uid){
  if(!user?.id||user.id!==uid||!('Notification' in window)||Notification.permission!=='granted')return;
+ const pref=await client.from('moki_user_settings').select('preferences').eq('user_id',uid).maybeSingle();
+ if(user?.id!==uid||pref.error||pref.data?.preferences?.push_notifications===false)return;
  try{
   const registration=await registerMokiServiceWorker();
   if(!registration)throw new Error('Service Worker မတင်နိုင်ပါ။');
