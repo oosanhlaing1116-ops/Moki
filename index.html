@@ -1948,7 +1948,7 @@ $('recordVoiceBtn').addEventListener('click',async()=>{
   mokiVoiceRecorder=new MediaRecorder(mokiVoiceStream,mimeType?{mimeType}:undefined);
   mokiVoiceRecorder.ondataavailable=e=>{if(e.data?.size)mokiVoiceChunks.push(e.data)};
   mokiVoiceRecorder.onerror=e=>{console.error('Voice recording error',e);$('chatUploadStatus').textContent='အသံဖမ်းမရပါ။';btn.disabled=false;btn.textContent='🎙 Record voice';mokiVoiceStream?.getTracks().forEach(t=>t.stop())};
-  mokiVoiceRecorder.onstop=()=>{
+  mokiVoiceRecorder.onstop=async()=>{
    mokiVoiceBlob=new Blob(mokiVoiceChunks,{type:mokiVoiceRecorder.mimeType||'audio/webm'});
    mokiVoiceStream?.getTracks().forEach(t=>t.stop());mokiVoiceStream=null;
    btn.disabled=false;btn.textContent='🎙 Record again';
