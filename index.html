@@ -3809,13 +3809,18 @@ adminButton.onclick=async()=>{
   'LIVE payments: '+(readiness.live_payments_enabled?'ENABLED':'DISABLED — approval gates incomplete')
  ]);
  const chip=data?.chip_send_webhooks||{};
+ const chipConfig=data?.chip_send_webhook_config||{};
+ card('CHIP Send Webhook Registration',[
+  'Registration: '+(chipConfig.configured?'Configured · ID #'+chipConfig.webhook_id:'Not configured'),
+  'Alert email: '+(chipConfig.notification_email||'Not set'),
+  'Subscribed events: '+((chipConfig.event_hooks||[]).join(', ')||'None'),
+  'Callback: '+(chipConfig.callback_url||'https://mhwhsncmzywoseanngsi.supabase.co/functions/v1/moki-chip-send-webhook'),
+  'Webhook public key: '+(chipConfig.configured?'Stored securely in Moki database':'Will be stored automatically after registration')
+ ]);
  card('CHIP Send Webhook Reconciliation',[
   'Processed: '+(chip.processed||0),
   'Unmatched: '+(chip.unmatched||0),
-  'Errors: '+(chip.errors||0),
-  'Endpoint: https://mhwhsncmzywoseanngsi.supabase.co/functions/v1/moki-chip-send-webhook',
-  'CHIP webhook public_key ကို CHIP_SEND_WEBHOOK_PUBLIC_KEY အဖြစ် Supabase Edge Function Secret ထဲထည့်ပါ။',
-  'CHIP webhook event_hooks: bank_account_status, send_instruction_status, budget_allocation_status'
+  'Errors: '+(chip.errors||0)
  ]);
  for(const item of chip.recent||[])card('CHIP Send · '+item.event_type+' · #'+item.object_id,[
   'State: '+item.object_state+' · Status: '+item.processing_status,
