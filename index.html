@@ -4268,6 +4268,40 @@ adminButton.onclick=async()=>{
  const refreshNote=document.createElement('p');refreshNote.textContent='Last refreshed: '+refreshedAt.toLocaleString()+' · CSV export contains summary metrics, no identity or bank details.';
  refreshNote.style.cssText='font-size:12px;color:#777;margin:4px 0 12px';
  grid.append(refreshNote);
+ const eligibilityBox=document.createElement('section');eligibilityBox.className='card';eligibilityBox.style.gridColumn='1 / -1';
+ const eligibilityTitle=document.createElement('h3');eligibilityTitle.textContent='Creator Payout Eligibility · Read-only';eligibilityBox.append(eligibilityTitle);
+ const eligibilityIntro=document.createElement('p');eligibilityIntro.textContent='Checks creator identity/business verification, provider KYC, bank confirmation, active account, MYR wallet, minimum available balance and platform payout approvals. This report never enables payouts or initiates transfers.';eligibilityBox.append(eligibilityIntro);
+ const eligibilityStatus=document.createElement('p');eligibilityStatus.textContent='Loading eligibility report…';eligibilityBox.append(eligibilityStatus);
+ const eligibilityMetrics=document.createElement('div');eligibilityMetrics.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px';eligibilityBox.append(eligibilityMetrics);
+ const eligibilityRows=document.createElement('div');eligibilityRows.style.cssText='display:grid;gap:8px;margin-top:12px';eligibilityBox.append(eligibilityRows);
+ const renderEligibilityMetric=(label,value)=>{const tile=document.createElement('div');tile.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px';const small=document.createElement('small');small.textContent=label;small.style.cssText='display:block;color:#666';const strong=document.createElement('strong');strong.textContent=String(value??0);strong.style.cssText='display:block;font-size:20px;margin-top:4px';tile.append(small,strong);eligibilityMetrics.append(tile)};
+ async function loadEligibilityReport(){
+  eligibilityStatus.textContent='Refreshing creator eligibility…';eligibilityMetrics.replaceChildren();eligibilityRows.replaceChildren();
+  try{
+   const {data:report,error:reportError}=await client.rpc('moki_admin_get_creator_payout_eligibility_report',{p_limit:200});
+   if(reportError)throw reportError;if(user?.id!==uid)return;
+   const summary=report?.summary||{},gate=report?.readiness||{};
+   eligibilityStatus.textContent='Generated: '+(report?.generated_at?new Date(report.generated_at).toLocaleString():'Unknown')+' · '+(report?.creators?.length||0)+' creator profiles checked.';
+   [['Profiles',summary.profiles_returned],['Individuals',summary.individual_creators],['Businesses',summary.business_creators],['Eligible',summary.eligible],['Blocked',summary.blocked],['Identity pending',summary.identity_pending],['Business pending',summary.business_verification_pending],['Bank pending',summary.bank_pending]].forEach(([label,value])=>renderEligibilityMetric(label,value));
+   const gateLine=document.createElement('p');gateLine.style.cssText='font-size:12px;color:#666;margin:10px 0 0';
+   gateLine.textContent='Platform gates: payouts '+(gate.creator_payouts_enabled?'enabled':'disabled')+' · payout model '+(gate.creator_payout_model_status||'unknown')+' · payout webhook '+(gate.payout_webhook_verified?'verified':'not verified')+' · CHIP Send merchant '+(gate.chip_send_merchant_status||'unknown');
+   eligibilityBox.insertBefore(gateLine,eligibilityRows);
+   const reasonLabel={account_not_active:'Permanent account is not active',platform_creator_payouts_disabled:'Platform creator payouts are disabled',platform_payout_model_not_approved:'Platform payout model is not approved',platform_payout_webhook_not_verified:'Payout webhook is not verified',platform_chip_send_merchant_not_approved:'CHIP Send merchant is not approved',creator_payouts_not_approved:'Creator payout approval is off',identity_verification_required:'Identity verification is required',business_details_incomplete:'Business name or registration details are missing',business_verification_required:'Business verification is required',provider_kyc_not_verified:'Provider KYC is not verified',chip_payout_provider_not_configured:'CHIP payout provider is not configured',bank_not_verified:'Bank account is not verified',bank_account_missing:'Bank account is missing',bank_holder_not_confirmed:'Bank holder name is not confirmed',payout_currency_not_myr:'Payout currency is not MYR',creator_myr_wallet_not_ready:'Creator MYR wallet is not ready',minimum_rm10_available_balance_required:'At least RM10 available balance is required',payout_already_in_progress:'Another payout is in progress'};
+   const rows=Array.isArray(report?.creators)?report.creators:[];
+   if(!rows.length){const empty=document.createElement('p');empty.textContent='No creator payout profiles found.';eligibilityRows.append(empty)}
+   rows.forEach(item=>{
+    const row=document.createElement('div');row.style.cssText='border:1px solid #ddd;border-radius:9px;padding:10px;min-width:0';
+    const heading=document.createElement('strong');heading.textContent=(item.creator_type==='business'?'Business':'Individual')+' creator · '+String(item.creator_id||'').slice(0,8)+'… · '+(item.eligible?'ELIGIBLE FOR REQUEST':'BLOCKED');row.append(heading);
+    const detail=document.createElement('p');detail.style.cssText='font-size:12px;color:#666;margin:6px 0';detail.textContent='Identity: '+(item.identity_verification_status||'not_started')+' · Business: '+(item.business_verification_status||'not_started')+' · Provider KYC: '+(item.provider_kyc_status||'unknown')+' · Bank: '+(item.provider_bank_status||'unknown')+(item.bank_last4?' · ••••'+item.bank_last4:'')+' · Available: '+money(item.available_minor);row.append(detail);
+    const reasons=Array.isArray(item.reason_codes)?item.reason_codes:[];
+    const reason=document.createElement('p');reason.style.cssText='font-size:12px;margin:0;color:'+(item.eligible?'#176b37':'#8a3d18');reason.textContent=item.eligible?'No blocking conditions detected for a minimum RM10 request.':reasons.map(code=>reasonLabel[code]||code).join(' · ');row.append(reason);
+    eligibilityRows.append(row);
+   });
+   const refreshEligibility=document.createElement('button');refreshEligibility.type='button';refreshEligibility.className='secondary';refreshEligibility.textContent='Refresh eligibility report';refreshEligibility.style.marginTop='10px';refreshEligibility.onclick=()=>void loadEligibilityReport();eligibilityBox.append(refreshEligibility);
+  }catch(reportError){if(user?.id===uid)eligibilityStatus.textContent='Eligibility report unavailable: '+(reportError.message||'Unknown error')}
+ }
+ grid.append(eligibilityBox);
+ await loadEligibilityReport();
  const card=(title,lines)=>{
   const box=document.createElement('section');box.className='card';box.style.gridColumn='1 / -1';
   const h=document.createElement('h3');h.textContent=title;box.append(h);
