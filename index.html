@@ -1543,10 +1543,11 @@ async function createMokiGroup(){
 $('createGroupBtn').addEventListener('click',createMokiGroup);
 async function loadMokiGroupMessages(uid,gid,rev){
  const out=$('chatMessages');
- const r=await client.from('moki_group_messages').select('id,group_id,sender_id,content,created_at').eq('group_id',gid).order('created_at',{ascending:true}).limit(100);
+ const r=await client.from('moki_group_messages').select('id,group_id,sender_id,content,created_at').eq('group_id',gid).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
  if(user?.id!==uid||activeChat!=='group:'+gid||rev!==chatRevision)return;
  if(r.error){out.textContent=r.error.message;return}
- const rows=r.data||[],ids=[...new Set(rows.map(x=>x.sender_id))];
+ // Fetch the newest 100 messages, then render them oldest-to-newest.
+ const rows=(r.data||[]).reverse(),ids=[...new Set(rows.map(x=>x.sender_id))];
  const pr=ids.length?await client.from('profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
  if(user?.id!==uid||activeChat!=='group:'+gid||rev!==chatRevision)return;
  const names=new Map((pr.data||[]).map(x=>[x.id,x.display_name||x.username||'Moki user']));
@@ -1703,7 +1704,7 @@ const backChat=document.createElement('button');backChat.textContent='‹ Inbox'
 async function loadMessages(){
  if(!activeChat||!user)return;const uid=user.id,peer=activeChat,rev=++chatRevision;
  if(window.mokiActiveGroup){return loadMokiGroupMessages(uid,peer.slice(6),rev)}
- const r=await client.from('messages').select('*').or('and(sender_id.eq.'+uid+',receiver_id.eq.'+peer+'),and(sender_id.eq.'+peer+',receiver_id.eq.'+uid+')').order('created_at',{ascending:false}).limit(100);
+ const r=await client.from('messages').select('*').or('and(sender_id.eq.'+uid+',receiver_id.eq.'+peer+'),and(sender_id.eq.'+peer+',receiver_id.eq.'+uid+')').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
  if(user?.id!==uid||activeChat!==peer||rev!==chatRevision)return;
  const el=$('chatMessages');if(r.error){el.textContent=r.error.message;return}
  const rows=(r.data||[]).reverse();
