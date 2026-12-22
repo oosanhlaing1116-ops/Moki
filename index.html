@@ -44,7 +44,20 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let mokiNetworkStatusTimer=null;
+let mokiNetworkStatusTimer=null,mokiReconnectRefreshTimer=null;
+async function refreshMokiAfterReconnect(){
+ const uid=user?.id;if(!uid||!navigator.onLine)return;
+ const tab=document.querySelector('.tab:not(.hidden)')?.id||'feed';
+ const jobs=[loadNotifications()];
+ if(tab==='feed')jobs.push(loadFeed());
+ if(tab==='friends')jobs.push(loadFriends());
+ if(tab==='chat'){
+  jobs.push(loadChatPeople(),loadMokiGroups(),loadMokiCallHistory(),updateChatBadge(uid));
+  if(activeChat)jobs.push(loadMessages());
+ }
+ if(tab==='alerts')jobs.push(loadNotifications());
+ await Promise.allSettled(jobs);
+}
 function updateMokiNetworkStatus(isOnline,restored=false){
  const bar=$('mokiNetworkStatus');if(!bar)return;
  clearTimeout(mokiNetworkStatusTimer);
@@ -62,7 +75,11 @@ function updateMokiNetworkStatus(isOnline,restored=false){
  }else bar.hidden=true;
 }
 window.addEventListener('offline',()=>updateMokiNetworkStatus(false));
-window.addEventListener('online',()=>updateMokiNetworkStatus(true,true));
+window.addEventListener('online',()=>{
+ updateMokiNetworkStatus(true,true);
+ clearTimeout(mokiReconnectRefreshTimer);
+ mokiReconnectRefreshTimer=setTimeout(()=>{void refreshMokiAfterReconnect()},900);
+});
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)updateMokiNetworkStatus(navigator.onLine,navigator.onLine&&$('mokiNetworkStatus')?.dataset.state==='offline');
 });
