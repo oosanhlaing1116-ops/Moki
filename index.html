@@ -42,7 +42,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0;const mokiOnlineUsers=new Set();
+let notificationChannel=null,chatChannel=null,callChannel=null,mokiPresenceChannel=null,mokiServiceWorkerRegistration=null;let feedChannel=null,mokiNewFeedPosts=0,feedEngagementChannel=null;const mokiOnlineUsers=new Set();
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=50*1024*1024;
@@ -138,7 +138,7 @@ async function start(u){
  $('sessionLoading').classList.add('hidden');
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
-  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;
+  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
   stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
@@ -151,7 +151,7 @@ async function start(u){
   return;
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
- if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;
+ if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}mokiNewFeedPosts=0;if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
  stopMokiPresence();stopMokiCalls(true);stopMokiTyping();
  user=u;startingUserId=u.id;authReady=false;
@@ -176,6 +176,7 @@ async function start(u){
   await loadProfile();
   await loadFeed();
   subscribeMokiFeed(u.id);
+  subscribeMokiEngagement(u.id);
   await loadFriends();
   await loadNotifications();
   subscribeMokiNotifications(u.id);
@@ -641,6 +642,35 @@ window.refreshMokiNewFeed=async()=>{
  mokiNewFeedPosts=0;
  await loadFeed(false);
 };
+function updateMokiEngagementButton(postId,which,delta){
+ const article=$('posts').querySelector('[data-post-id="'+postId+'"]');if(!article)return;
+ const btn=article.querySelector('.post-actions button:nth-child('+which+')');if(!btn)return;
+ const m=btn.textContent.match(/(\\d+)/);const n=Math.max(0,Number(m?.[1]||0)+delta);
+ btn.textContent=which===1?'♥ '+n:'Comments ('+n+')';
+}
+function subscribeMokiEngagement(uid){
+ if(!uid||user?.id!==uid)return;
+ if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
+ feedEngagementChannel=client.channel('moki-engagement-'+uid)
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'post_likes'},payload=>{
+  if(user?.id!==uid)return;const row=payload.new||{};if(!row.post_id)return;
+  updateMokiEngagementButton(row.post_id,1,1);
+  if(row.user_id===uid){const article=$('posts').querySelector('[data-post-id="'+row.post_id+'"]');const btn=article?.querySelector('.post-actions button:first-child');if(btn){btn.classList.add('liked');btn.classList.remove('secondary')}}
+ })
+ .on('postgres_changes',{event:'DELETE',schema:'public',table:'post_likes'},payload=>{
+  if(user?.id!==uid)return;const row=payload.old||{};if(!row.post_id)return;
+  updateMokiEngagementButton(row.post_id,1,-1);
+  if(row.user_id===uid){const article=$('posts').querySelector('[data-post-id="'+row.post_id+'"]');const btn=article?.querySelector('.post-actions button:first-child');if(btn){btn.classList.remove('liked');btn.classList.add('secondary')}}
+ })
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'comments'},async payload=>{
+  if(user?.id!==uid)return;const row=payload.new||{};if(!row.post_id)return;
+  updateMokiEngagementButton(row.post_id,2,1);
+  const list=$('commentlist-'+row.post_id);if(!list||$('comments-'+row.post_id)?.classList.contains('hidden')||list.querySelector('[data-comment-id="'+row.id+'"]'))return;
+  let name='Member';if(row.user_id===uid)name='You';else{const p=await client.from('profiles').select('username,display_name').eq('id',row.user_id).maybeSingle();name=p.data?.display_name||p.data?.username||name}
+  const item=document.createElement('div');item.className='comment';item.dataset.commentId=row.id;const strong=document.createElement('b');strong.textContent=name+' ';item.append(strong,document.createTextNode(row.content||''));const meta=document.createElement('div'),small=document.createElement('small');small.textContent=time(row.created_at);meta.append(small);item.append(meta);list.append(item);
+ })
+ .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki engagement realtime:',status)});
+}
 function subscribeMokiFeed(uid){
  if(!uid||user?.id!==uid)return;
  if(feedChannel){void client.removeChannel(feedChannel);feedChannel=null}
