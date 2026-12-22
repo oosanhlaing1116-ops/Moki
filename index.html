@@ -871,8 +871,8 @@ $('mokiPayoutProfileSave').onclick=()=>void saveMokiPayoutProfile();
 $('mokiPayoutBankRegister').onclick=()=>void registerMokiPayoutBank();
 async function registerMokiPayoutBank(){
  const uid=user?.id,status=$('mokiPayoutBankStatus');if(!uid){status.textContent='Sign in required';return}
- const holder=$('mokiPayoutBankHolder').value.trim(),bank=$('mokiPayoutBankCode').value,number=$('mokiPayoutBankNumber').value.replace(/\\s+/g,'');
- if(!holder||!bank||!/^\\d{5,17}$/.test(number)){status.textContent='Enter the account holder name, bank and a valid 5–17 digit account number.';return}
+ const holder=$('mokiPayoutBankHolder').value.trim(),bank=$('mokiPayoutBankCode').value,number=$('mokiPayoutBankNumber').value.replace(/\s+/g,'');
+ if(!holder||!bank||!/^\d{5,17}$/.test(number)){status.textContent='Enter the account holder name, bank and a valid 5–17 digit account number.';return}
  const button=$('mokiPayoutBankRegister');button.disabled=true;status.textContent='Sending securely to CHIP for bank verification…';
  try{
   const {data,error}=await client.functions.invoke('moki-chip-send-bank',{body:{action:'register_bank_account',account_holder_name:holder,bank_code:bank,account_number:number}});
