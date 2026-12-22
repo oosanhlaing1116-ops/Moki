@@ -21,6 +21,13 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <form id="loginForm"><label>Email</label><input id="email" type="email" required autocomplete="email" placeholder="Email address"><label>Password</label><input id="password" type="password" minlength="6" required autocomplete="current-password" placeholder="Password (6 characters minimum)"><div class="row"><button class="grow" type="submit">Login</button><button class="grow secondary" type="button" id="register">Create account</button></div></form>
 <p id="authMsg" class="muted" role="status"></p>
 </section>
+<section id="suspended" class="auth card hidden" role="status">
+<h2>အကောင့် ယာယီပိတ်ထားသည်</h2>
+<p>ဤ Moki အကောင့်ကို ယာယီ Suspend လုပ်ထားပါသည်။ Admin မှ ပြန်လည်ဖွင့်ပေးသည်အထိ Home နှင့် အခြားလုပ်ဆောင်ချက်များကို အသုံးမပြုနိုင်ပါ။</p>
+<p id="suspensionReason" class="muted"></p>
+<button id="checkSuspension" class="secondary" style="width:100%">အခြေအနေ ပြန်စစ်မယ်</button>
+<button id="suspendedLogout" style="width:100%;margin-top:8px">Logout</button>
+</section>
 <div id="app" class="hidden">
 <nav class="tabs"><button data-tab="feed" class="active"><b>⌂</b>Home</button><button data-tab="search"><b>⌕</b>Search</button><button data-tab="upload"><b>＋</b>Upload</button><button data-tab="chat"><b>✉</b>Inbox</button><button data-tab="profile"><b>♙</b>Profile</button></nav>
 <section id="feed" class="tab">
@@ -91,6 +98,16 @@ async function start(u){
  if(user?.id!==u.id)return;
  try{
   await ensureProfile(u);
+  if(profile?.account_status==='suspended'){
+   $('app').classList.add('hidden');
+   $('auth').classList.add('hidden');
+   $('suspended').classList.remove('hidden');
+   $('logout').classList.remove('hidden');
+   $('suspensionReason').textContent=profile.suspension_reason?'အကြောင်းပြချက်: '+profile.suspension_reason:'အကြောင်းပြချက် မဖော်ပြထားပါ။';
+   authReady=true;
+   return;
+  }
+  $('suspended').classList.add('hidden');
   await loadProfile();
   await loadFeed();
   await loadFriends();
@@ -177,6 +194,23 @@ $('register').onclick=async()=>{
  finally{btn.disabled=false}
 };
 $('logout').onclick=async()=>{const {error}=await client.auth.signOut();if(error)alert(error.message);else start(null)};
+$('suspendedLogout').onclick=()=>$('logout').click();
+$('checkSuspension').onclick=async()=>{
+ if(!user)return;
+ const b=$('checkSuspension');b.disabled=true;
+ try{
+  const r=await client.from('profiles').select('account_status,suspension_reason').eq('id',user.id).single();
+  if(r.error)throw r.error;
+  if(r.data.account_status==='active'){
+   startingUserId=null;
+   $('suspended').classList.add('hidden');
+   await start(user);
+  }else{
+   $('suspensionReason').textContent=r.data.suspension_reason?'အကြောင်းပြချက်: '+r.data.suspension_reason:'အကြောင်းပြချက် မဖော်ပြထားပါ။';
+   alert('အကောင့်ကို Suspend ထားဆဲဖြစ်သည်။');
+  }
+ }catch(e){alert(e.message)}finally{b.disabled=false}
+};
 let followingOnly=false,observer,mokiSoundEnabled=false;
 for(const id of ['following','foryou'])$(id).onclick=()=>{followingOnly=id==='following';$('following').classList.toggle('active',followingOnly);$('foryou').classList.toggle('active',!followingOnly);loadFeed()};
 async function loadFeed(){
@@ -299,6 +333,46 @@ $('watchHistory').onclick=async()=>{
  for(const id of ids){const p=map.get(id);if(!p)continue;const b=document.createElement('button'),v=document.createElement('video');v.src=p.media_url;v.muted=true;v.playsInline=true;v.preload='metadata';b.append(v);b.onclick=()=>{const url=new URL(location.href);url.searchParams.set('video',id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed')};grid.append(b)}
 };
 $('blockedUsers').onclick=async()=>{if(!user)return;const uid=user.id,grid=$('myVideos');grid.textContent='Loading…';const r=await client.from('moki_blocks').select('blocked_id').eq('user_id',uid);if(user?.id!==uid)return;if(r.error){grid.textContent=r.error.message;return}const ids=r.data.map(x=>x.blocked_id);if(!ids.length){grid.textContent='No blocked users';return}const p=await client.from('profiles').select('id,username,display_name').in('id',ids);if(user?.id!==uid)return;grid.replaceChildren();for(const id of ids){const name=p.data?.find(x=>x.id===id);const b=document.createElement('button');b.textContent=(name?.display_name||name?.username||id)+' · Unblock';b.style.aspectRatio='auto';b.onclick=async()=>{if(user?.id!==uid)return;const d=await client.from('moki_blocks').delete().eq('user_id',uid).eq('blocked_id',id);if(d.error)alert(d.error.message);else $('blockedUsers').click()};grid.append(b)}};
+const accountButton=document.createElement('button');accountButton.textContent='Manage Accounts';adminButton.after(accountButton);
+accountButton.onclick=async()=>{
+ if(!user)return;
+ const uid=user.id;
+ const access=await client.from('moki_admins').select('user_id').eq('user_id',uid).maybeSingle();
+ if(user?.id!==uid)return;
+ if(access.error||!access.data){alert('Admin access only');return}
+ const grid=$('myVideos');grid.textContent='Loading accounts…';
+ const r=await client.from('profiles').select('id,username,display_name,account_status,suspension_reason,suspended_at').order('created_at',{ascending:false}).limit(200);
+ if(user?.id!==uid)return;
+ grid.replaceChildren();
+ if(r.error){grid.textContent=r.error.message;return}
+ if(!r.data?.length){grid.textContent='Moki account မရှိသေးပါ။';return}
+ for(const p of r.data){
+  const box=document.createElement('div');box.style.gridColumn='1 / -1';box.className='card';
+  const title=document.createElement('b');title.textContent=(p.display_name||p.username||p.id)+' (@'+(p.username||'no-username')+')';
+  const status=document.createElement('p');status.textContent=p.account_status==='suspended'?'🔒 Suspended':'🟢 Active';
+  box.append(title,status);
+  if(p.suspension_reason){const reason=document.createElement('p');reason.textContent='Reason: '+p.suspension_reason;box.append(reason)}
+  if(p.id!==uid){
+   const action=document.createElement('button');action.textContent=p.account_status==='suspended'?'Restore Account':'Suspend Account';
+   action.onclick=async()=>{
+    if(user?.id!==uid)return;
+    let result;
+    if(p.account_status==='suspended'){
+     if(!confirm('ဤအကောင့်ကို ပြန်ဖွင့်မလား?'))return;
+     result=await client.rpc('moki_admin_restore_account',{target_user_id:p.id});
+    }else{
+     const reason=prompt('Suspend လုပ်ရသည့် အကြောင်းပြချက် (မဖြည့်လည်းရသည်):')||'';
+     if(!confirm('ဤအကောင့်ကို ယာယီပိတ်မလား?'))return;
+     result=await client.rpc('moki_admin_suspend_account',{target_user_id:p.id,reason});
+    }
+    if(result.error){alert(result.error.message);return}
+    accountButton.click();
+   };
+   box.append(action);
+  }
+  grid.append(box);
+ }
+};
 const adminButton=document.createElement('button');adminButton.textContent='Admin Dashboard';$('blockedUsers').after(adminButton);adminButton.onclick=async()=>{if(!user)return;const uid=user.id;const access=await client.from('moki_admins').select('user_id').eq('user_id',uid).maybeSingle();if(user?.id!==uid)return;if(access.error||!access.data){alert('Admin access only');return}const grid=$('myVideos');grid.textContent='Loading reports…';const r=await client.from('moki_reports').select('post_id,reason,created_at').order('created_at',{ascending:false}).limit(100);if(user?.id!==uid)return;grid.replaceChildren();if(r.error){grid.textContent=r.error.message;return}if(!r.data.length){grid.textContent='No reports';return}for(const item of r.data){const box=document.createElement('div');box.style.gridColumn='1 / -1';box.textContent=item.reason+' · '+new Date(item.created_at).toLocaleString();const link=document.createElement('a');const url=new URL(location.href);url.searchParams.set('video',item.post_id);link.href=url.href;link.textContent=' View reported post';box.append(link);const status=await client.from('moki_hidden_posts').select('post_id').eq('post_id',item.post_id).maybeSingle();if(user?.id!==uid)return;const moderate=document.createElement('button');moderate.textContent=status.data?'Restore Video':'Hide Video';moderate.disabled=!!status.error;moderate.onclick=async()=>{if(user?.id!==uid||!confirm(moderate.textContent+'?'))return;moderate.disabled=true;const result=status.data?await client.from('moki_hidden_posts').delete().eq('post_id',item.post_id):await client.from('moki_hidden_posts').insert({post_id:item.post_id});if(result.error){alert(result.error.message);moderate.disabled=false}else adminButton.click()};box.append(moderate);grid.append(box)}};
 </script>
 </body></html>
