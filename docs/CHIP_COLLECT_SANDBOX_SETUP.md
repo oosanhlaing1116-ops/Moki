@@ -59,3 +59,36 @@ The sandbox-only `moki_test_send_gift` RPC additionally enforces:
 - The gift-to-Diamond rate remains a test value only (1 coin => 0.50 test Diamonds); it is not a live cash conversion rate.
 
 These checks do not mean LIVE streaming or creator payouts have passed end-to-end testing. The database currently has no gift events, Diamond entries, payout requests, or provider webhook events, so a real signed-in two-account test is still required.
+
+
+## CHIP Send creator payout staging integration
+
+The deployed `moki-chip-send-payout` Edge Function is **staging-only**. It hard-codes the CHIP staging API host and refuses to run unless `CHIP_SEND_ENV=staging` and `MOKI_CHIP_SEND_STAGING_PAYOUTS_ENABLED=true`. It does not support production transfers.
+
+Set these Supabase Edge Function secrets only after CHIP has provisioned staging credentials:
+
+- `CHIP_SEND_ENV=staging`
+- `CHIP_SEND_API_KEY=<CHIP Send staging API key>`
+- `CHIP_SEND_API_SECRET=<CHIP Send staging API secret>`
+- `MOKI_CHIP_SEND_STAGING_PAYOUTS_ENABLED=false` initially; set to `true` only when deliberately testing the staging payout flow.
+
+Never commit or send credentials in chat. The API Secret is used only for server-side HMAC-SHA512 signing. Each request uses checksum version 2, a fresh epoch and nonce, and signs the exact HTTP method, path and body.
+
+### Admin staging flow
+
+1. An admin explicitly enables the separate staging-payout switch in the Creator payout Admin panel. This does not enable live payments.
+2. The admin approves a requested payout for staging after the Creator and CHIP bank account are verified and the bank-holder name is confirmed.
+3. The admin may submit the staging send instruction from the queue. The function retrieves the approved payout details from the database; it never accepts a client-supplied bank account or amount.
+4. The function stores the CHIP instruction ID and state. The admin can refresh the state from CHIP.
+5. A CHIP `completed` state posts the balanced ledger settlement and marks the request paid. A `rejected` or `deleted` state releases reserved funds back to the Creator's available balance.
+6. Network timeouts and unexpected responses are marked for manual reconciliation. The UI explicitly warns not to retry until the CHIP dashboard has been checked, preventing duplicate transfers.
+
+### Staging safeguards
+
+- The staging switch is false by default in the database.
+- The Edge Function rejects production configuration and always calls `https://staging-api.chip-in.asia/api`.
+- The function requires an authenticated Moki admin.
+- Staging payout approval requires the Creator profile, CHIP-verified bank account and holder-name confirmation.
+- Real-money creator payouts remain independently disabled by `creator_payouts_enabled=false` until the platform readiness approvals are complete.
+- The CHIP staging environment documents a virtual RM1,000 daily conversion allowance; staging does not move real money.
+- No staging transfer has been executed as part of this code deployment. CHIP credentials and the separate staging secret switch must be configured before an end-to-end test.
