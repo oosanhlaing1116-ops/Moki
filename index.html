@@ -96,14 +96,34 @@ async function mokiRenderOutbox(){
   for(const row of rows){if(row.uid!==uid||!row.peer)continue;const item=pending.get(row.peer)||{peer:row.peer,isGroup:row.peer.startsWith('group:'),hasText:false,hasFile:false};item.hasFile=true;item.fileName=row.name||'Attachment';pending.set(row.peer,item)}
  }catch(error){panel.textContent='Outbox ဖတ်မရပါ: '+error.message;return}
  panel.textContent='';
- if(!pending.size){panel.textContent='မပို့ရသေးသောစာ မရှိပါ။';return}
- const heading=document.createElement('div');heading.textContent='မပို့ရသေးသော Chat များ ('+pending.size+')';heading.style.fontWeight='600';heading.style.marginBottom='6px';panel.append(heading);
+ const toolbar=document.createElement('div');toolbar.style.display='flex';toolbar.style.justifyContent='space-between';toolbar.style.alignItems='center';toolbar.style.gap='8px';toolbar.style.marginBottom='6px';
+ const heading=document.createElement('b');heading.textContent='မပို့ရသေးသော Chat များ ('+pending.size+')';
+ const refresh=document.createElement('button');refresh.type='button';refresh.className='secondary';refresh.textContent='↻ Refresh';refresh.addEventListener('click',()=>void mokiRenderOutbox());
+ toolbar.append(heading,refresh);panel.append(toolbar);
+ if(!pending.size){const empty=document.createElement('div');empty.textContent='မပို့ရသေးသောစာ မရှိပါ။';panel.append(empty);return}
  for(const item of pending.values()){
-  const row=document.createElement('div');row.style.display='flex';row.style.gap='8px';row.style.alignItems='center';row.style.justifyContent='space-between';row.style.padding='6px 0';
+  const row=document.createElement('div');row.style.display='flex';row.style.gap='8px';row.style.alignItems='center';row.style.justifyContent='space-between';row.style.padding='6px 0';row.style.borderTop='1px solid var(--border)';
   const label=document.createElement('span');label.style.minWidth='0';label.style.overflowWrap='anywhere';label.textContent=(item.isGroup?'👥 Group ':'💬 Private ')+(item.hasText?'စာသား':'')+(item.hasText&&item.hasFile?' + ':'')+(item.hasFile?'📎 '+item.fileName:'');
-  const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='ပြန်ဖွင့်';open.style.flexShrink='0';
+  const actions=document.createElement('div');actions.style.display='flex';actions.style.gap='5px';actions.style.flexShrink='0';
+  const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='ပြန်ဖွင့်';
   open.addEventListener('click',()=>{if(item.isGroup)void window.openMokiGroup(item.peer.replace(/^group:/,''),'Group Chat');else void window.openChat(item.peer,'Private Chat')});
-  row.append(label,open);panel.append(row);
+  const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='ဖျက်မယ်';remove.title='ဒီ Chat ရဲ့ မပို့ရသေးသော Draft ကို ဖျက်မည်';
+  remove.addEventListener('click',async()=>{
+   if(!confirm('ဒီ Chat ရဲ့ မပို့ရသေးသော စာသားနှင့် Attachment Draft ကို ဖျက်မှာ သေချာပါသလား။'))return;
+   remove.disabled=true;
+   try{
+    const task=mokiAttachmentSaveTasks.get(uid+':'+item.peer);if(task)await task;
+    localStorage.removeItem(mokiChatDraftKey(uid,item.peer));
+    await mokiClearChatAttachmentDraft(uid,item.peer);
+    if(user?.id===uid&&activeChat===item.peer){
+     $('messageText').value='';$('chatAttachment').value='';mokiVoiceBlob=null;
+     const voice=$('recordVoiceBtn');if(voice)voice.textContent='🎙 Record voice';
+     $('chatUploadStatus').textContent='Outbox Draft ကို ဖျက်ပြီးပါပြီ။';
+    }
+    await mokiRenderOutbox();
+   }catch(error){alert('Draft ဖျက်မရပါ: '+error.message);remove.disabled=false}
+  });
+  actions.append(open,remove);row.append(label,actions);panel.append(row);
  }
 }
 $('mokiOutboxToggle').addEventListener('click',async()=>{const panel=$('mokiOutboxPanel');panel.classList.toggle('hidden');if(!panel.classList.contains('hidden'))await mokiRenderOutbox()});
