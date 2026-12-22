@@ -206,7 +206,7 @@ async function loadProfile(){
  stats.forEach((result,i)=>{const el=$(ids[i]);if(el)el.textContent=result.status==='fulfilled'&&!result.value.error?(result.value.count??0):'—'});
 }
 $('editToggle').onclick=()=>$('editFields').classList.toggle('hidden');
-let publicProfileRevision=0;
+let publicProfileRevision=0,currentPublicProfileId=null;
 async function showPublicFollowList(profileId,uid,rev,type){
  const panel=$('publicFollowListPanel'),out=$('publicFollowList');
  if(user?.id!==uid||rev!==publicProfileRevision)return;
@@ -235,6 +235,7 @@ async function openPublicProfile(profileId){
  if(!user||!profileId)return;
  if(profileId===user.id){switchTab('profile');return}
  const uid=user.id,rev=++publicProfileRevision;
+ currentPublicProfileId=profileId;
  switchTab('publicProfile');
  const msg=$('publicProfileMsg'),grid=$('publicVideos');
  msg.textContent='Profile ဖတ်နေသည်…';grid.replaceChildren();
@@ -273,12 +274,16 @@ async function openPublicProfile(profileId){
    }catch(e){msg.textContent=e.message;follow.disabled=false}
   };
   const relation=(friendships.data||[])[0]||null,friendBtn=$('publicFriend');
-  const paintFriend=()=>{friendBtn.disabled=false;friendBtn.textContent=!relation?'Add Friend':relation.status==='accepted'?'Friends ✓':relation.requester_id===uid?'Request Sent':'Accept Request'};
+  const paintFriend=()=>{friendBtn.disabled=false;friendBtn.textContent=!relation||relation.status==='declined'?'Add Friend':relation.status==='accepted'?'Friends ✓':relation.requester_id===uid?'Request Sent':'Accept Request'};
   paintFriend();
   friendBtn.onclick=async()=>{
    if(user?.id!==uid||friendBtn.disabled)return;friendBtn.disabled=true;
    try{
-    if(!relation){
+    if(!relation||relation.status==='declined'){
+     if(relation?.status==='declined'){
+      const cleared=await client.from('friendships').delete().eq('id',relation.id);
+      if(cleared.error)throw cleared.error;
+     }
      const result=await client.from('friendships').insert({requester_id:uid,addressee_id:profileId,status:'pending'});
      if(result.error)throw result.error;
      await notify(profileId,'friend',null,'Friend request ပို့ထားသည်။');
@@ -286,8 +291,12 @@ async function openPublicProfile(profileId){
      const result=await client.from('friendships').update({status:'accepted'}).eq('id',relation.id);
      if(result.error)throw result.error;
      await notify(profileId,'friend_accepted',null,'Friend request ကို လက်ခံလိုက်သည်။');
+    }else if(relation.status==='accepted'){
+     if(!confirm('ဒီသူငယ်ချင်းကို Friend စာရင်းမှ ဖယ်ရှားမလား?')){friendBtn.disabled=false;return}
+     const removed=await client.from('friendships').delete().eq('id',relation.id).eq('status','accepted');
+     if(removed.error)throw removed.error;
     }else{
-     msg.textContent=relation.status==='accepted'?'သင်တို့သည် Friends ဖြစ်ပြီးပါပြီ။':'Friend request ပို့ထားပြီးပါပြီ။';
+     msg.textContent='Friend request ပို့ထားပြီးပါပြီ။';
      friendBtn.disabled=false;return;
     }
     await openPublicProfile(profileId);
@@ -625,7 +634,7 @@ async function loadFriends(){
  const ps=await client.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);
  if(user?.id!==uid)return;
  if(ps.error){$('friendList').textContent=ps.error.message;return}
- $('friendList').innerHTML=(await Promise.all((ps.data||[]).map(async p=>'<div class="person">'+await avatarHtml(p.avatar_url,p.display_name||p.username)+'<div class="grow"><b>'+esc(p.display_name||p.username)+'</b><div class="muted">@'+esc(p.username)+'</div></div><button onclick="openChat(\''+p.id+'\',\''+esc(p.display_name||p.username)+'\')">Message</button></div>')).join(''))||'<small>သူငယ်ချင်း မရှိသေးပါ။</small>';
+ $('friendList').innerHTML=(await Promise.all((ps.data||[]).map(async p=>'<div class="person">'+await avatarHtml(p.avatar_url,p.display_name||p.username)+'<div class="grow"><b>'+esc(p.display_name||p.username)+'</b><div class="muted">@'+esc(p.username)+'</div></div><button onclick="openChat(\''+p.id+'\',\''+esc(p.display_name||p.username)+'\')">Message</button><button class="secondary" onclick="removeMokiFriend(\''+p.id+'\')">Remove</button></div>')).join(''))||'<small>သူငယ်ချင်း မရှိသေးပါ။</small>';
 }
 window.cancelFriendRequest=async id=>{
  const uid=user?.id;if(!uid||!id)return;
@@ -634,7 +643,28 @@ window.cancelFriendRequest=async id=>{
  if(r.error){alert('Request ပြန်ရုပ်သိမ်းမရပါ: '+r.error.message);return}
  await loadFriends();
 };
-window.respondFriend=async(id,status)=>{const r=await client.from('friendships').update({status}).eq('id',id);if(r.error)alert(r.error.message);else{if(status==='accepted'){const f=await client.from('friendships').select('requester_id').eq('id',id).single();if(f.data)await notify(f.data.requester_id,'friend_accepted',null,'Friend request ကို လက်ခံလိုက်သည်။')}loadFriends()}};
+window.removeMokiFriend=async otherId=>{
+ const uid=user?.id;if(!uid||!otherId||otherId===uid)return;
+ if(!confirm('ဒီသူငယ်ချင်းကို Friend စာရင်းမှ ဖယ်ရှားမလား?'))return;
+ const r=await client.from('friendships').delete().eq('status','accepted').or('and(requester_id.eq.'+uid+',addressee_id.eq.'+otherId+'),and(requester_id.eq.'+otherId+',addressee_id.eq.'+uid+')');
+ if(r.error){alert('Friend ကို ဖယ်ရှားမရပါ: '+r.error.message);return}
+ await loadFriends();
+ if(currentPublicProfileId===otherId)await openPublicProfile(otherId);
+};
+window.respondFriend=async(id,status)=>{
+ const uid=user?.id;if(!uid||!id||!['accepted','declined'].includes(status))return;
+ if(status==='declined'){
+  if(!confirm('ဒီ Friend Request ကို ငြင်းပယ်မလား?'))return;
+  const r=await client.from('friendships').delete().eq('id',id).eq('addressee_id',uid).eq('status','pending');
+  if(r.error){alert('Request ကို ငြင်းပယ်မရပါ: '+r.error.message);return}
+ }else{
+  const r=await client.from('friendships').update({status:'accepted'}).eq('id',id).eq('addressee_id',uid).eq('status','pending');
+  if(r.error){alert('Request ကို လက်မခံနိုင်ပါ: '+r.error.message);return}
+  const f=await client.from('friendships').select('requester_id').eq('id',id).maybeSingle();
+  if(f.error){alert('Friend notification မပို့နိုင်ပါ: '+f.error.message)}else if(f.data)await notify(f.data.requester_id,'friend_accepted',null,'Friend request ကို လက်ခံလိုက်သည်။');
+ }
+ await loadFriends();
+};
 let notificationFilter='all';
 function setNotificationFilter(filter){
  notificationFilter=filter==='unread'?'unread':'all';
