@@ -33,7 +33,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <section id="feed" class="tab">
 <div id="feedbar"><button id="following">Following</button><button id="foryou" class="active">For You</button><button id="soundToggle" aria-pressed="false" title="ဗီဒီယိုအသံ ဖွင့်/ပိတ်">🔇 အသံပိတ်</button></div><div id="posts"><div class="card">Loading…</div></div></section><section id="upload" class="tab hidden"><div class="card"><h3>Create post</h3><p class="muted">ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံ မျှဝေပါ · ဗီဒီယို 350MB / ဓာတ်ပုံ 10MB အထိ</p><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><label>Record video<input id="recordVideo" type="file" accept="video/*" capture="environment"></label><video id="previewVideo" controls playsinline style="width:100%;max-height:320px" hidden></video><img id="previewImage" alt="Photo preview" style="width:100%;max-height:320px;object-fit:contain;border-radius:12px" hidden><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
 </section><section id="search" class="tab hidden"><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div><button onclick="switchTab('friends')">Friends <span id="friendBadge"></span></button></section><section id="friends" class="tab hidden"><div class="card"><h3>Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
-<section id="chat" class="tab hidden"><div class="card"><h3>Inbox</h3><button onclick="switchTab('alerts')">Notifications <span id="alertBadge"></span></button><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div class="row"><button id="audioCallBtn" class="secondary" type="button">☎ Voice Call</button><button id="videoCallBtn" class="secondary" type="button">▣ Video Call</button></div><div id="chatMessages" class="chatbox"></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ…" required><button>Send</button></form></div></div><div id="callPanel" class="card hidden"><h3 id="callTitle">Call</h3><p id="callStatus" class="muted"></p><video id="remoteCallVideo" autoplay playsinline style="width:100%;max-height:42vh;background:#000;border-radius:12px" hidden></video><video id="localCallVideo" autoplay muted playsinline style="width:120px;max-height:140px;background:#222;border-radius:10px" hidden></video><audio id="remoteCallAudio" autoplay></audio><div id="incomingCallActions" class="row hidden"><button id="acceptCallBtn" type="button">Accept</button><button id="rejectCallBtn" class="secondary" type="button">Reject</button></div><button id="endCallBtn" class="secondary hidden" type="button">End Call</button></div></section>
+<section id="chat" class="tab hidden"><div class="card"><h3>Inbox</h3><button onclick="switchTab('alerts')">Notifications <span id="alertBadge"></span></button><div class="card" style="margin:12px 0"><div class="row" style="justify-content:space-between;align-items:center"><h4 style="margin:4px 0">☎ Call History</h4><button id="refreshCallHistory" class="secondary" type="button">Refresh</button></div><div id="callHistory" class="muted">ခေါ်ဆိုမှုမှတ်တမ်း ဖတ်နေသည်…</div></div><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div class="row"><button id="audioCallBtn" class="secondary" type="button">☎ Voice Call</button><button id="videoCallBtn" class="secondary" type="button">▣ Video Call</button></div><div id="chatMessages" class="chatbox"></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ…" required><button>Send</button></form></div></div><div id="callPanel" class="card hidden"><h3 id="callTitle">Call</h3><p id="callStatus" class="muted"></p><video id="remoteCallVideo" autoplay playsinline style="width:100%;max-height:42vh;background:#000;border-radius:12px" hidden></video><video id="localCallVideo" autoplay muted playsinline style="width:120px;max-height:140px;background:#222;border-radius:10px" hidden></video><audio id="remoteCallAudio" autoplay></audio><div id="incomingCallActions" class="row hidden"><button id="acceptCallBtn" type="button">Accept</button><button id="rejectCallBtn" class="secondary" type="button">Reject</button></div><button id="endCallBtn" class="secondary hidden" type="button">End Call</button></div></section>
 <section id="alerts" class="tab hidden"><div class="card"><h3>Notifications</h3><div id="notifications"></div></div></section>
 <section id="profile" class="tab hidden"><div class="card"><h3>My Profile</h3><button onclick="$('logout').click()">Logout</button><div class="profile-head"><img id="myAvatar" class="avatar" alt="Profile photo"><div><b id="myName"></b><div id="myEmail" class="muted"></div></div></div><p id="myHandle" class="muted" style="text-align:center"></p><p id="myBio" style="text-align:center"></p><button id="editToggle" type="button" style="width:100%">Edit profile</button><div id="editFields" class="hidden"><label>Display name</label><input id="displayName" maxlength="60"><label>Username</label><input id="username" maxlength="24"><label>Bio</label><textarea id="bio" maxlength="300"></textarea><label>Profile photo</label><input id="avatarFile" type="file" accept="image/*"><button id="saveProfile">Save Profile</button></div><div class="row" id="profileStats" style="justify-content:space-around;text-align:center;background:var(--panel2);padding:12px;border-radius:12px;margin-top:14px"><div><b id="myPostCount">0</b><div class="muted">Posts</div></div><div><b id="myFollowerCount">0</b><div class="muted">Followers</div></div><div><b id="myFollowingCount">0</b><div class="muted">Following</div></div></div><p>Coins: <b id="coins">0</b></p><p id="profileMsg" class="muted"></p></div><div class="row"><button id="ownVideos">My videos</button><button id="favoriteVideos">★ Favorites</button><button id="watchHistory">◷ History</button><button id="blockedUsers">Blocked users</button></div><div id="myVideos"></div></section>
 </div></div>
@@ -200,13 +200,13 @@ function switchTab(name,updateUrl=true,load=true){
  if(!user||!load)return;
  if(name!=='feed')document.querySelectorAll('#posts video').forEach(v=>v.pause());if(name==='feed')loadFeed();
  if(name==='friends')loadFriends();
- if(name==='chat')loadChatPeople();
+ if(name==='chat'){loadChatPeople();loadMokiCallHistory();}
  if(name==='alerts')loadNotifications();
  if(name==='profile'){loadMyVideos();}if(name==='profile')loadProfile().catch(e=>say('profileMsg',e.message,'error'));
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 window.addEventListener('hashchange',()=>{if(user)switchTab(location.hash.slice(1),false)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user){const tab=location.hash.slice(1)||'feed';if(tab==='feed')loadFeed();else if(tab==='friends')loadFriends();else if(tab==='alerts')loadNotifications();else if(tab==='chat'){loadChatPeople();if(activeChat)loadMessages()}}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user){const tab=location.hash.slice(1)||'feed';if(tab==='feed')loadFeed();else if(tab==='friends')loadFriends();else if(tab==='alerts')loadNotifications();else if(tab==='chat'){loadChatPeople();loadMokiCallHistory();if(activeChat)loadMessages()}}});
 $('google').onclick=async()=>{const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)say('authMsg',error.message,'error')};
 $('loginForm').onsubmit=async e=>{
  e.preventDefault();
@@ -457,12 +457,45 @@ async function acceptMokiCall(){
   incomingCall=null;callStatus('ချိတ်ဆက်နေသည်…');
  }catch(e){alert('Call လက်ခံမရပါ: '+e.message);await endMokiCall(true)}
 }
+async function loadMokiCallHistory(){
+ if(!user)return;
+ const uid=user.id,box=$('callHistory');if(!box)return;
+ box.textContent='မှတ်တမ်း ဖတ်နေသည်…';
+ const r=await client.from('call_sessions').select('id,caller_id,callee_id,call_type,status,created_at,answered_at,ended_at').or('caller_id.eq.'+uid+',callee_id.eq.'+uid).order('created_at',{ascending:false}).limit(30);
+ if(user?.id!==uid)return;
+ if(r.error){box.textContent='Call History ဖတ်မရပါ: '+r.error.message;return}
+ const rows=r.data||[];
+ if(!rows.length){box.textContent='ခေါ်ဆိုမှုမှတ်တမ်း မရှိသေးပါ။';return}
+ const peerIds=[...new Set(rows.map(x=>x.caller_id===uid?x.callee_id:x.caller_id).filter(Boolean))];
+ const pr=peerIds.length?await client.from('profiles').select('id,username,display_name').in('id',peerIds):{data:[],error:null};
+ if(user?.id!==uid)return;
+ const people=new Map((pr.data||[]).map(x=>[x.id,x]));
+ box.replaceChildren();
+ rows.forEach(row=>{
+  const outgoing=row.caller_id===uid,peerId=outgoing?row.callee_id:row.caller_id,person=people.get(peerId);
+  const name=person?.display_name||person?.username||'Moki member';
+  let status='ပြီးဆုံး';
+  if(row.status==='ringing')status='ခေါ်ဆိုနေဆဲ';
+  else if(row.status==='missed'||(!row.answered_at&&row.status==='ended'))status=outgoing?'မကိုင်ခဲ့':'လက်မခံလိုက်ရ';
+  else if(row.status==='rejected')status='ငြင်းပယ်ခဲ့';
+  else if(row.answered_at)status='ပြောဆိုပြီး';
+  const item=document.createElement('div');item.className='row';item.style.cssText='justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--border,#ddd)';
+  const left=document.createElement('div');left.style.minWidth='0';
+  const title=document.createElement('b');title.textContent=(row.call_type==='video'?'▣ ':'☎ ')+name;
+  const detail=document.createElement('div');detail.className='muted';detail.textContent=(outgoing?'အထွက်':'အဝင်')+' · '+(row.call_type==='video'?'Video Call':'Voice Call')+' · '+status;
+  left.append(title,detail);
+  const time=document.createElement('small');time.className='muted';time.style.whiteSpace='nowrap';
+  const d=new Date(row.created_at);time.textContent=Number.isNaN(d.getTime())?'':d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  item.append(left,time);box.append(item);
+ });
+}
+$('refreshCallHistory').onclick=()=>loadMokiCallHistory();
 async function endMokiCall(silent=false){
  const id=activeCall,peer=callPeer;
  if(id&&peer&&user&&!silent){try{await sendCallSignal('hangup')}catch(e){console.warn(e)}}
  if(id&&user){try{await client.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id)}catch(e){console.warn(e)}}
  stopCallMedia();activeCall=null;callPeer=null;callType=null;incomingCall=null;callIceQueue.length=0;
- $('incomingCallActions').classList.add('hidden');$('endCallBtn').classList.add('hidden');callPanel(false);
+ $('incomingCallActions').classList.add('hidden');$('endCallBtn').classList.add('hidden');callPanel(false);if($('callHistory')&&user)void loadMokiCallHistory();
 }
 $('audioCallBtn').onclick=()=>startMokiCall('audio');
 $('videoCallBtn').onclick=()=>startMokiCall('video');
