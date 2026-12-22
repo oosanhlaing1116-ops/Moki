@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#10101c;--panel:#202036;--panel2:#292943;--accent:#8b5cf6;--muted:#b8b8ca;--line:#393952}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,sans-serif}button,input,textarea{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.5}input,textarea{width:100%;background:#171729;color:white;border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0}textarea{resize:vertical;min-height:76px}small,.muted{color:var(--muted)}header{position:sticky;top:0;z-index:5;background:#171729ed;border-bottom:1px solid var(--line);padding:12px max(16px,calc((100% - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:25px;color:#c4b5fd}.wrap{max-width:900px;margin:auto;padding:18px 14px 90px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.auth{max-width:430px;margin:35px auto}.tabs{display:flex;gap:7px;overflow:auto;padding:8px 0}.tabs button{white-space:nowrap;background:var(--panel2)}.tabs button.active{background:var(--accent)}.row{display:flex;align-items:center;gap:10px}.row>*{min-width:0}.grow{flex:1}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#45415d;display:grid;place-items:center;font-weight:bold}.post-media{max-width:100%;max-height:460px;border-radius:12px;margin-top:10px}.post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.post-actions button,.secondary{background:var(--panel2)}.post-actions .liked{background:#6d28d9}.hidden{display:none!important}.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.person:last-child{border:0}.badge{background:#dc2626;border-radius:99px;padding:2px 7px;font-size:12px}.comment{padding:8px 0;border-top:1px solid var(--line)}.chatbox{height:48vh;overflow:auto;background:#171729;border-radius:12px;padding:12px}.bubble{max-width:80%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#34344e}.mine{margin-left:auto;background:#6338b8}.notice{padding:10px;border-bottom:1px solid var(--line)}.error{color:#fca5a5}.success{color:#86efac}a{color:#c4b5fd}@media(min-width:700px){.feedgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.feedgrid aside{position:sticky;top:78px;align-self:start}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,-apple-system,sans-serif}button,input,textarea{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:white;cursor:pointer}button:disabled{opacity:.5}input,textarea{width:100%;background:#171729;color:white;border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0}textarea{resize:vertical;min-height:76px}small,.muted{color:var(--muted)}header{position:sticky;top:0;z-index:5;background:#171729ed;border-bottom:1px solid var(--line);padding:12px max(16px,calc((100% - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}header strong{font-size:25px;color:#c4b5fd}.wrap{max-width:900px;margin:auto;padding:18px 14px 90px}.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px;margin:12px 0}.auth{max-width:430px;margin:35px auto}.tabs{display:flex;gap:7px;overflow:auto;padding:8px 0}.tabs button{white-space:nowrap;background:var(--panel2)}.tabs button.active{background:var(--accent)}.row{display:flex;align-items:center;gap:10px}.row>*{min-width:0}.grow{flex:1}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#45415d;display:grid;place-items:center;font-weight:bold}.post-media{max-width:100%;max-height:460px;border-radius:12px;margin-top:10px}.post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.post-actions button,.secondary{background:var(--panel2)}.post-actions .liked{background:#6d28d9}.hidden{display:none!important}.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.person:last-child{border:0}.badge{background:#dc2626;border-radius:99px;padding:2px 7px;font-size:12px}.comment{padding:8px 0;border-top:1px solid var(--line)}.chatbox{height:48vh;overflow:auto;background:#171729;border-radius:12px;padding:12px}.bubble{max-width:80%;padding:10px 12px;border-radius:14px;margin:7px 0;background:#34344e}.mine{margin-left:auto;background:#6338b8}.notice{padding:10px;border-bottom:1px solid var(--line)}.error{color:#fca5a5}.success{color:#86efac}a{color:#c4b5fd}#callPanel{position:relative}#callPanel video{object-fit:cover}#remoteCallVideo{min-height:180px}@media(min-width:700px){.feedgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.feedgrid aside{position:sticky;top:78px;align-self:start}}
 body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{display:none}body:has(#app:not(.hidden)) .wrap{padding:0;max-width:600px}.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:20;background:#080808;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}.tabs button{background:none;font-size:12px;flex:1;padding:4px;color:#aaa}.tabs button.active{background:none;color:white}.tabs b{display:block;font-size:24px}.tabs [data-tab=upload] b{background:white;color:black;border-radius:8px;width:40px;margin:auto}.tab:not(#feed){padding:12px 12px 90px}#feedbar{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(100%,600px);z-index:8;text-align:center;padding:12px;background:linear-gradient(#0009,transparent)}#feedbar button{background:transparent;color:#aaa}#feedbar button.active{color:white;border-bottom:2px solid white}#posts{height:calc(100dvh - 65px - env(safe-area-inset-bottom));overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}#posts article{position:relative;height:100%;margin:0;border:0;border-radius:0;padding:0;background:#111;scroll-snap-align:start;overflow:hidden}#posts .post-media{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0;background:#000}#posts article>.row{position:absolute;bottom:112px;left:14px;right:78px;z-index:2;text-shadow:0 1px 5px black;align-items:center}#posts article>p{position:absolute;bottom:45px;left:14px;right:80px;z-index:2;text-shadow:0 1px 5px black}#posts .post-actions{position:absolute;right:8px;bottom:65px;z-index:3;flex-direction:column}#posts .post-actions button{background:#0009;border:1px solid #ffffff22;min-width:48px;min-height:48px;border-radius:50%;font-size:13px}#posts .post-actions .liked{color:#ff416c}#feedbar #soundToggle{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));background:#171717b8;border:1px solid #ffffff30;border-radius:24px;padding:7px 11px;color:#fff;font-size:12px;backdrop-filter:blur(8px)}#posts .post-actions .sound-toggle{background:#0009;border:1px solid #ffffff30;color:#fff;font-size:20px}#posts video{object-fit:cover}#feedbar{background:linear-gradient(#000b,transparent);padding-top:calc(12px + env(safe-area-inset-top))}#posts article:after{content:'';position:absolute;inset:55% 0 0;pointer-events:none;background:linear-gradient(transparent,#0008)}#posts .post-actions .liked{color:#ff416c}#posts article>div[id^=comments-]{position:absolute;bottom:0;left:0;right:0;z-index:5;background:#222;padding:15px;max-height:65%;overflow:auto}#posts>div.card{margin:85px 16px}#posts{overscroll-behavior-y:contain}#posts article{scroll-snap-stop:always}#posts .post-actions button:active{transform:scale(.92)}
 #profile .profile-head{text-align:center}#profile .profile-head .avatar{width:96px;height:96px;margin:12px auto}#profile .profile-head b{font-size:22px}#myVideos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}#myVideos button{padding:0;border-radius:0;overflow:hidden;aspect-ratio:3/4;background:#222;position:relative}#myVideos video,#myVideos img{width:100%;height:100%;object-fit:cover}#myVideos small{position:absolute;bottom:4px;left:5px;color:white;background:#0009}#profileStats b{font-size:20px}</style>
 </head>
@@ -33,7 +33,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 <section id="feed" class="tab">
 <div id="feedbar"><button id="following">Following</button><button id="foryou" class="active">For You</button><button id="soundToggle" aria-pressed="false" title="ဗီဒီယိုအသံ ဖွင့်/ပိတ်">🔇 အသံပိတ်</button></div><div id="posts"><div class="card">Loading…</div></div></section><section id="upload" class="tab hidden"><div class="card"><h3>Create post</h3><p class="muted">ဗီဒီယို သို့မဟုတ် ဓာတ်ပုံ မျှဝေပါ · ဗီဒီယို 350MB / ဓာတ်ပုံ 10MB အထိ</p><textarea id="postText" placeholder="ဘာတွေမျှဝေချင်လဲ?"></textarea><input id="postFile" type="file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp"><label>Record video<input id="recordVideo" type="file" accept="video/*" capture="environment"></label><video id="previewVideo" controls playsinline style="width:100%;max-height:320px" hidden></video><img id="previewImage" alt="Photo preview" style="width:100%;max-height:320px;object-fit:contain;border-radius:12px" hidden><button id="publish">Post တင်မယ်</button><p id="postMsg" class="muted"></p></div>
 </section><section id="search" class="tab hidden"><div class="card"><h3>People</h3><input id="peopleSearch" placeholder="Username ရှာရန်"><button id="searchPeople" class="secondary">Search</button><div id="peopleResults" class="muted">လူရှာရန် username ထည့်ပါ။</div></div><div class="card"><small>Moki Social · Community</small><p class="muted">လေးစားမှုရှိရှိ ဆက်သွယ်မျှဝေကြပါစို့။</p></div><button onclick="switchTab('friends')">Friends <span id="friendBadge"></span></button></section><section id="friends" class="tab hidden"><div class="card"><h3>Friend Requests</h3><div id="requests"></div></div><div class="card"><h3>My Friends</h3><div id="friendList"></div></div></section>
-<section id="chat" class="tab hidden"><div class="card"><h3>Inbox</h3><button onclick="switchTab('alerts')">Notifications <span id="alertBadge"></span></button><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div id="chatMessages" class="chatbox"></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ…" required><button>Send</button></form></div></div></section>
+<section id="chat" class="tab hidden"><div class="card"><h3>Inbox</h3><button onclick="switchTab('alerts')">Notifications <span id="alertBadge"></span></button><div id="chatPeople"></div><div id="chatArea" class="hidden"><h4 id="chatTitle"></h4><div class="row"><button id="audioCallBtn" class="secondary" type="button">☎ Voice Call</button><button id="videoCallBtn" class="secondary" type="button">▣ Video Call</button></div><div id="chatMessages" class="chatbox"></div><form id="sendForm" class="row"><input id="messageText" placeholder="စာရေးပါ…" required><button>Send</button></form></div></div><div id="callPanel" class="card hidden"><h3 id="callTitle">Call</h3><p id="callStatus" class="muted"></p><video id="remoteCallVideo" autoplay playsinline style="width:100%;max-height:42vh;background:#000;border-radius:12px" hidden></video><video id="localCallVideo" autoplay muted playsinline style="width:120px;max-height:140px;background:#222;border-radius:10px" hidden></video><audio id="remoteCallAudio" autoplay></audio><div id="incomingCallActions" class="row hidden"><button id="acceptCallBtn" type="button">Accept</button><button id="rejectCallBtn" class="secondary" type="button">Reject</button></div><button id="endCallBtn" class="secondary hidden" type="button">End Call</button></div></section>
 <section id="alerts" class="tab hidden"><div class="card"><h3>Notifications</h3><div id="notifications"></div></div></section>
 <section id="profile" class="tab hidden"><div class="card"><h3>My Profile</h3><button onclick="$('logout').click()">Logout</button><div class="profile-head"><img id="myAvatar" class="avatar" alt="Profile photo"><div><b id="myName"></b><div id="myEmail" class="muted"></div></div></div><p id="myHandle" class="muted" style="text-align:center"></p><p id="myBio" style="text-align:center"></p><button id="editToggle" type="button" style="width:100%">Edit profile</button><div id="editFields" class="hidden"><label>Display name</label><input id="displayName" maxlength="60"><label>Username</label><input id="username" maxlength="24"><label>Bio</label><textarea id="bio" maxlength="300"></textarea><label>Profile photo</label><input id="avatarFile" type="file" accept="image/*"><button id="saveProfile">Save Profile</button></div><div class="row" id="profileStats" style="justify-content:space-around;text-align:center;background:var(--panel2);padding:12px;border-radius:12px;margin-top:14px"><div><b id="myPostCount">0</b><div class="muted">Posts</div></div><div><b id="myFollowerCount">0</b><div class="muted">Followers</div></div><div><b id="myFollowingCount">0</b><div class="muted">Following</div></div></div><p>Coins: <b id="coins">0</b></p><p id="profileMsg" class="muted"></p></div><div class="row"><button id="ownVideos">My videos</button><button id="favoriteVideos">★ Favorites</button><button id="watchHistory">◷ History</button><button id="blockedUsers">Blocked users</button></div><div id="myVideos"></div></section>
 </div></div>
@@ -41,7 +41,7 @@ body:has(#app:not(.hidden)){background:#000}body:has(#app:not(.hidden)) header{d
 const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpX"+"VCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1od2hzbmNtenl3b3NlYW5uZ3N"+"pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NjkxMzEsImV4cCI6MjExMzQ0NTEzMX0.th7EVl1aurxXTtY7-Ds29SihYz15Wtwu18UOfMpGiqY";
 const $=id=>document.getElementById(id), client=supabase.createClient('https://mhwhsncmzywoseanngsi.supabase.co',SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null,profile=null,activeChat=null,startingUserId=null,authReady=false;
-let notificationChannel=null,chatChannel=null;
+let notificationChannel=null,chatChannel=null,callChannel=null;
 // Supabase anon key is declared once above; reuse it for uploads.
 const say=(id,t,cls='muted')=>{$(id).textContent=t||'';$(id).className=cls};
 const MAX_VIDEO_BYTES=350*1024*1024;
@@ -107,6 +107,7 @@ async function start(u){
  if(!u){
   if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
   if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
+  stopMokiCalls(true);
   user=null;startingUserId=null;authReady=true;profile=null;activeChat=null;
   $('auth').classList.remove('hidden');$('suspended').classList.add('hidden');$('app').classList.add('hidden');
   $('logout').classList.add('hidden');$('topUser').textContent='';
@@ -118,6 +119,7 @@ async function start(u){
  }
  if(notificationChannel){void client.removeChannel(notificationChannel);notificationChannel=null}
  if(chatChannel){void client.removeChannel(chatChannel);chatChannel=null}
+ stopMokiCalls(true);
  user=u;startingUserId=u.id;authReady=false;
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('logout').classList.remove('hidden');$('topUser').textContent=u.email||'Moki member';
@@ -144,6 +146,7 @@ async function start(u){
   subscribeMokiNotifications(u.id);
   subscribeMokiChat(u.id);
   await updateChatBadge(u.id);
+  subscribeMokiCalls(u.id);
   authReady=true;
  }catch(e){
   console.error('Moki startup error:',e);
@@ -348,6 +351,121 @@ function subscribeMokiChat(uid){
   })
   .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Moki chat realtime:',status)});
 }
+
+let activeCall=null,callPeer=null,callType=null,callPc=null,localCallStream=null,incomingCall=null;
+const callIceQueue=[];
+const callRtcConfig={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+function callPanel(show){$('callPanel').classList.toggle('hidden',!show)}
+function callStatus(message){$('callStatus').textContent=message}
+function stopCallMedia(){
+ if(callPc){callPc.onicecandidate=null;callPc.ontrack=null;callPc.close();callPc=null}
+ if(localCallStream){localCallStream.getTracks().forEach(t=>t.stop());localCallStream=null}
+ $('localCallVideo').srcObject=null;$('remoteCallVideo').srcObject=null;$('remoteCallAudio').srcObject=null;
+ $('localCallVideo').hidden=true;$('remoteCallVideo').hidden=true;
+}
+function stopMokiCalls(removeChannel=false){
+ if(removeChannel&&callChannel){void client.removeChannel(callChannel);callChannel=null}
+ stopCallMedia();activeCall=null;callPeer=null;callType=null;incomingCall=null;callIceQueue.length=0;
+ if($('callPanel'))callPanel(false);
+}
+async function sendCallSignal(type,payload=null){
+ if(!activeCall||!callPeer||!user)throw Error('Call မရှိတော့ပါ။');
+ const r=await client.from('call_signals').insert({call_id:activeCall,sender_id:user.id,recipient_id:callPeer,signal_type:type,payload});
+ if(r.error)throw r.error;
+}
+async function createCallPeer(){
+ if(callPc)return callPc;
+ callPc=new RTCPeerConnection(callRtcConfig);
+ localCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callType==='video'});
+ localCallStream.getTracks().forEach(track=>callPc.addTrack(track,localCallStream));
+ if(callType==='video'){$('localCallVideo').srcObject=localCallStream;$('localCallVideo').hidden=false}
+ callPc.ontrack=e=>{
+  const stream=e.streams[0];
+  if(callType==='video'){$('remoteCallVideo').srcObject=stream;$('remoteCallVideo').hidden=false}
+  else $('remoteCallAudio').srcObject=stream;
+ };
+ callPc.onicecandidate=e=>{if(e.candidate&&activeCall&&callPeer)void sendCallSignal('ice',e.candidate.toJSON()).catch(err=>console.warn('ICE send failed',err))};
+ callPc.onconnectionstatechange=()=>{
+  if(!callPc)return;
+  if(callPc.connectionState==='connected')callStatus('ချိတ်ဆက်ပြီးပါပြီ။');
+  if(['failed','disconnected'].includes(callPc.connectionState))callStatus('ကွန်ရက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။');
+ };
+ return callPc;
+}
+async function processCallSignal(row){
+ if(!row||!activeCall||row.call_id!==activeCall||row.sender_id!==callPeer||!callPc)return;
+ try{
+  if(row.signal_type==='answer'&&callPc.signalingState==='have-local-offer'){
+   await callPc.setRemoteDescription(new RTCSessionDescription(row.payload));
+   while(callIceQueue.length)await callPc.addIceCandidate(new RTCIceCandidate(callIceQueue.shift()));
+  }else if(row.signal_type==='ice'&&row.payload){
+   if(callPc.remoteDescription)await callPc.addIceCandidate(new RTCIceCandidate(row.payload));
+   else callIceQueue.push(row.payload);
+  }else if(row.signal_type==='hangup'||row.signal_type==='reject'){
+   callStatus(row.signal_type==='reject'?'တစ်ဖက်က ဖုန်းမကိုင်ပါ။':'ဖုန်းချသွားပါပြီ။');
+   stopCallMedia();$('endCallBtn').classList.add('hidden');setTimeout(()=>callPanel(false),1200);activeCall=null;
+  }
+ }catch(e){console.warn('Call signal error',e);callStatus('Call ချိတ်ဆက်မှု အမှား: '+e.message)}
+}
+function subscribeMokiCalls(uid){
+ if(!uid||user?.id!==uid)return;
+ if(callChannel){void client.removeChannel(callChannel);callChannel=null}
+ callChannel=client.channel('moki-calls-'+uid)
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'call_sessions',filter:'callee_id=eq.'+uid},payload=>{
+  const row=payload.new;if(user?.id!==uid||row.status!=='ringing'||activeCall)return;
+  incomingCall=row;activeCall=row.id;callPeer=row.caller_id;callType=row.call_type;
+  $('callTitle').textContent=callType==='video'?'Incoming video call':'Incoming voice call';
+  callStatus('အဝင်ဖုန်းခေါ်ဆိုမှု ရှိနေသည်။');
+  $('incomingCallActions').classList.remove('hidden');$('endCallBtn').classList.add('hidden');callPanel(true);
+ })
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'call_signals',filter:'recipient_id=eq.'+uid},payload=>{
+  if(user?.id!==uid)return;
+  void processCallSignal(payload.new);
+ })
+ .subscribe(status=>{if(['CHANNEL_ERROR','TIMED_OUT'].includes(status))console.warn('Moki call realtime:',status)});
+}
+async function startMokiCall(type){
+ const peer=activeChat,uid=user?.id;
+ if(!peer||!uid||activeCall)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){alert('ဒီ Browser မှာ Voice/Video Call မရနိုင်ပါ။');return}
+ try{
+  callType=type;callPeer=peer;
+  const created=await client.from('call_sessions').insert({caller_id:uid,callee_id:peer,call_type:type,status:'ringing'}).select('id').single();
+  if(created.error)throw created.error;
+  activeCall=created.data.id;
+  callPanel(true);$('callTitle').textContent=type==='video'?'Video Call':'Voice Call';callStatus('ခေါ်ဆိုနေသည်…');
+  $('incomingCallActions').classList.add('hidden');$('endCallBtn').classList.remove('hidden');
+  const pc=await createCallPeer();
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal('offer',pc.localDescription.toJSON());
+ }catch(e){alert('Call စတင်မရပါ: '+e.message);await endMokiCall(true)}
+}
+async function acceptMokiCall(){
+ if(!incomingCall||!activeCall)return;
+ try{
+  $('incomingCallActions').classList.add('hidden');$('endCallBtn').classList.remove('hidden');callStatus('Call ချိတ်ဆက်နေသည်…');
+  const offerRow=await client.from('call_signals').select('payload').eq('call_id',activeCall).eq('signal_type','offer').order('created_at',{ascending:true}).limit(1).maybeSingle();
+  if(offerRow.error)throw offerRow.error;if(!offerRow.data?.payload)throw Error('Offer မရောက်သေးပါ။ ပြန်ခေါ်ခိုင်းပါ။');
+  const pc=await createCallPeer();await pc.setRemoteDescription(new RTCSessionDescription(offerRow.data.payload));
+  while(callIceQueue.length)await pc.addIceCandidate(new RTCIceCandidate(callIceQueue.shift()));
+  const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal('answer',pc.localDescription.toJSON());
+  const upd=await client.from('call_sessions').update({status:'accepted',answered_at:new Date().toISOString()}).eq('id',activeCall);
+  if(upd.error)throw upd.error;
+  incomingCall=null;callStatus('ချိတ်ဆက်နေသည်…');
+ }catch(e){alert('Call လက်ခံမရပါ: '+e.message);await endMokiCall(true)}
+}
+async function endMokiCall(silent=false){
+ const id=activeCall,peer=callPeer;
+ if(id&&peer&&user&&!silent){try{await sendCallSignal('hangup')}catch(e){console.warn(e)}}
+ if(id&&user){try{await client.from('call_sessions').update({status:'ended',ended_at:new Date().toISOString()}).eq('id',id)}catch(e){console.warn(e)}}
+ stopCallMedia();activeCall=null;callPeer=null;callType=null;incomingCall=null;callIceQueue.length=0;
+ $('incomingCallActions').classList.add('hidden');$('endCallBtn').classList.add('hidden');callPanel(false);
+}
+$('audioCallBtn').onclick=()=>startMokiCall('audio');
+$('videoCallBtn').onclick=()=>startMokiCall('video');
+$('acceptCallBtn').onclick=()=>acceptMokiCall();
+$('rejectCallBtn').onclick=async()=>{if(activeCall&&callPeer){try{await sendCallSignal('reject')}catch(e){console.warn(e)}await client.from('call_sessions').update({status:'rejected',ended_at:new Date().toISOString()}).eq('id',activeCall)}await endMokiCall(true)};
+$('endCallBtn').onclick=()=>endMokiCall();
+
 async function loadChatPeople(){
  if(!user)return;const uid=user.id;
  const a=await client.from('friendships').select('requester_id,addressee_id').eq('status','accepted').or('requester_id.eq.'+uid+',addressee_id.eq.'+uid);
