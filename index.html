@@ -511,12 +511,12 @@ $('markAllNotificationsRead').addEventListener('click',markAllMokiNotificationsR
 async function loadNotifications(){
  if(!user)return;
  const uid=user.id;
- const r=await client.from('notifications').select('id,message,kind,created_at,read_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(40);
+ const [r,unreadResult]=await Promise.all([client.from('notifications').select('id,message,kind,created_at,read_at,actor_id,post_id').eq('user_id',uid).order('created_at',{ascending:false}).limit(40),client.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',uid).is('read_at',null)]);
  if(user?.id!==uid)return;
  const list=$('notifications');
  if(r.error){list.textContent=r.error.message;return}
  const rows=r.data||[];
- const count=rows.filter(x=>!x.read_at).length;
+ const count=unreadResult.error?rows.filter(x=>!x.read_at).length:(unreadResult.count||0);
  $('alertBadge').textContent=count?'('+count+')':'';
  const shown=notificationFilter==='unread'?rows.filter(x=>!x.read_at):rows;
  list.replaceChildren();
@@ -539,6 +539,19 @@ async function loadNotifications(){
   stamp.textContent=time(row.created_at);
   meta.append(stamp);
   item.append(message,meta);
+  item.style.cursor=(row.post_id||row.actor_id)?'pointer':'default';
+  if(row.post_id||row.actor_id){
+   item.setAttribute('role','button');
+   item.tabIndex=0;
+   const openTarget=async()=>{
+    if(!row.read_at)await markMokiNotificationRead(row.id);
+    if(user?.id!==uid)return;
+    if(row.post_id){const url=new URL(location.href);url.searchParams.set('video',row.post_id);history.replaceState(null,'',url.href);followingOnly=false;$('following').classList.remove('active');$('foryou').classList.add('active');switchTab('feed');}
+    else if(row.actor_id){const actor=await client.from('profiles').select('username').eq('id',row.actor_id).maybeSingle();if(user?.id!==uid)return;switchTab('search');$('peopleSearch').value=actor.data?.username||'';if(actor.data?.username)$('searchPeople').click();}
+   };
+   item.addEventListener('click',openTarget);
+   item.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openTarget()}});
+  }
   if(!row.read_at){
    const action=document.createElement('button');
    action.type='button';
@@ -674,7 +687,7 @@ function subscribeMokiFollows(uid){
 }
 function subscribeMokiEngagement(uid){
  if(!uid||user?.id!==uid)return;
- if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}if(followRealtimeChannel){void client.removeChannel(followRealtimeChannel);followRealtimeChannel=null}
+ if(feedEngagementChannel){void client.removeChannel(feedEngagementChannel);feedEngagementChannel=null}
  feedEngagementChannel=client.channel('moki-engagement-'+uid)
  .on('postgres_changes',{event:'INSERT',schema:'public',table:'post_likes'},payload=>{
   if(user?.id!==uid)return;const row=payload.new||{};if(!row.post_id)return;
