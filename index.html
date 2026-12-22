@@ -272,7 +272,15 @@ body:has(#app:not(.hidden)) .tabs{background:#fff;border-top:1px solid #e9e9e9;p
 <div class="tool-group"><div class="tool-label">Watch history</div><div id="mokiActivityHistory" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></div>
 <div class="tool-group"><div class="tool-label">Saved videos</div><div id="mokiActivitySaved" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></div>
 </section><section id="mokiOfflinePage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
-<button class="tool-back" id="mokiOfflineBack" type="button" style="background:transparent;color:#111">←</button><h2 style="font-size:28px;font-weight:850">Offline videos</h2><p id="mokiOfflineStorage" style="color:#666">ဒီ Device ထဲမှာ သိမ်းထားတဲ့ Video များ</p><div id="mokiOfflineList" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></section><section id="mokiSettingsPage" class="tab hidden">
+<button class="tool-back" id="mokiOfflineBack" type="button" style="background:transparent;color:#111">←</button><h2 style="font-size:28px;font-weight:850">Offline videos</h2><p id="mokiOfflineStorage" style="color:#666">ဒီ Device ထဲမှာ သိမ်းထားတဲ့ Video များ</p><div id="mokiOfflineList" style="background:#f5f5f5;border-radius:10px;padding:12px">Loading…</div></section><section id="mokiMiniAppsPage" class="tab hidden" style="background:#fff;color:#111;min-height:100dvh;padding:calc(18px + env(safe-area-inset-top)) 16px 110px">
+<button class="tool-back" id="mokiMiniAppsBack" type="button" style="background:transparent;color:#111">←</button><h2 style="font-size:28px;font-weight:850">Moki Mini Apps</h2>
+<div class="tool-group"><div class="tool-label">Quick calculator</div><div class="tool-card" style="padding:14px">
+<div style="display:grid;grid-template-columns:1fr 76px 1fr;gap:8px;align-items:center"><input id="mokiCalcA" type="number" inputmode="decimal" placeholder="First number"><select id="mokiCalcOp" style="padding:10px;border:1px solid #ddd;border-radius:10px;background:#fff;color:#111"><option value="+">+</option><option value="-">−</option><option value="*">×</option><option value="/">÷</option></select><input id="mokiCalcB" type="number" inputmode="decimal" placeholder="Second number"></div>
+<button id="mokiCalcRun" type="button" style="width:100%;margin-top:8px">Calculate</button><p id="mokiCalcResult" aria-live="polite" style="font-weight:800;font-size:20px">Result appears here</p>
+</div></div>
+<div class="tool-group"><div class="tool-label">Private quick notes · ဒီ Device ထဲမှာသာ သိမ်းမည်</div><div class="tool-card" style="padding:14px"><textarea id="mokiMiniNotes" rows="7" maxlength="10000" placeholder="Write a note…"></textarea><div class="row"><button id="mokiMiniNotesSave" type="button">Save note</button><small id="mokiMiniNotesStatus" aria-live="polite"></small></div></div></div>
+<p class="tool-note">Notes များကို ဒီ Browser / Device ၏ local storage တွင်သာ သိမ်းထားသည်။ အခြား Device များနှင့် Sync မလုပ်ပါ။</p>
+</section><section id="mokiSettingsPage" class="tab hidden">
 <button class="tool-back" id="mokiSettingsBack" type="button" aria-label="Back">←</button>
 <h2>Settings and privacy</h2>
 <div class="tool-group"><div class="tool-label">Activity</div><div class="tool-card">
@@ -748,7 +756,10 @@ $('mokiToolWallet').onclick=()=>$('profileWallet').click();
 $('mokiToolActivity').onclick=()=>switchTab('alerts');
 $('mokiToolOffline').onclick=()=>{switchTab('profile');$('watchHistory').click();};
 $('mokiToolQR').onclick=()=>{const url=location.origin+location.pathname+'#profile';const w=window.open('','_blank','width=360,height=460');if(!w){alert('Pop-up ခွင့်ပြုပါ။');return;}w.document.write('<title>Moki QR Code</title><body style="font-family:Arial;text-align:center;padding:28px"><h2>Moki Profile</h2><div id="qr" style="display:inline-block"></div><p>'+url.replace(/</g,'&lt;')+'</p></body>');w.document.close();const sc=w.document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';sc.onload=()=>new w.QRCode(w.document.getElementById('qr'),{text:url,width:220,height:220});w.document.head.appendChild(sc);};
-$('mokiToolMinis').onclick=()=>alert('Moki Mini Apps ကို နောက်ထပ်အဆင့်တွင် ချိတ်ဆက်ပေးပါမည်။');
+$('mokiToolMinis').onclick=()=>{switchTab('mokiMiniAppsPage');const key='moki-mini-notes:'+user.id;try{$('mokiMiniNotes').value=localStorage.getItem(key)||''}catch{$('mokiMiniNotesStatus').textContent='Local storage unavailable'}};
+$('mokiMiniAppsBack').onclick=()=>switchTab('mokiToolsPage');
+$('mokiCalcRun').onclick=()=>{const a=Number($('mokiCalcA').value),b=Number($('mokiCalcB').value),op=$('mokiCalcOp').value;if($('mokiCalcA').value===''||$('mokiCalcB').value===''){$('mokiCalcResult').textContent='နံပါတ်နှစ်ခု ထည့်ပါ။';return}if(op==='/'&&b===0){$('mokiCalcResult').textContent='သုညဖြင့် စား၍မရပါ။';return}const value=op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:a/b;$('mokiCalcResult').textContent='= '+(Number.isFinite(value)?String(Number(value.toPrecision(12))):'Invalid result')};
+$('mokiMiniNotesSave').onclick=()=>{if(!user)return;try{localStorage.setItem('moki-mini-notes:'+user.id,$('mokiMiniNotes').value);$('mokiMiniNotesStatus').textContent='Saved on this device';}catch(e){$('mokiMiniNotesStatus').textContent='Save failed: '+e.message}};
 $('mokiToolStudio').onclick=()=>switchTab('upload');
 $('mokiToolSettings').onclick=()=>switchTab('mokiSettingsPage');
 $('mokiSettingManagePosts').onclick=()=>{switchTab('profile');loadMyVideos()};
@@ -1057,7 +1068,7 @@ window.addEventListener('online',updateMokiInboxConnection);
 window.addEventListener('offline',updateMokiInboxConnection);
 
 function switchTab(name,updateUrl=true,load=true){
- const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage' ,'mokiOfflinePage','mokiActivityPage'];
+ const allowed=['feed','friends','chat','alerts','profile','publicProfile','upload','search','shop','mokiToolsPage','mokiSettingsPage','mokiOfflinePage','mokiActivityPage','mokiMiniAppsPage'];
  if(!allowed.includes(name))name='feed';
  document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));
  $(name).classList.remove('hidden');
