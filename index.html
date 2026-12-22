@@ -706,7 +706,7 @@ async function manageMokiGroup(){
   if(r.error){alert(r.error.message);return}
   alert('Group Admin အခွင့်အရေး လွှဲပြောင်းပြီးပါပြီ။');
   await loadMokiGroups();
-  if(activeChat==='group:'+gid)await manageMokiGroup();
+  groupManageBtn.textContent='Group settings';
   return;
  }
  const leaveChoice=isAdmin?'5':'2';
